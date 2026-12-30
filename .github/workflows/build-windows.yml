@@ -24,7 +24,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Build BlueSync Web UI
         shell: pwsh
@@ -41,22 +41,36 @@ jobs:
         run: dotnet test windows-desktop/tests/BlueSync.Tests/BlueSync.Tests.csproj -c Release
 
       - name: Publish Self-Contained Windows x64 App
-        run: dotnet publish windows-desktop/src/BlueSync.Desktop/BlueSync.Desktop.csproj -c Release -r win-x64 --self-contained true -o windows-desktop/publish/win-x64
-
-      - name: Install Inno Setup 6 & WiX v4
         shell: pwsh
         run: |
-          dotnet tool install --global wix
+          dotnet publish windows-desktop/src/BlueSync.Desktop/BlueSync.Desktop.csproj -c Release -r win-x64 --self-contained true -o windows-desktop/publish/win-x64
+          Get-ChildItem windows-desktop\publish\win-x64 -Recurse -Filter "*.pdb" | Remove-Item -Force -ErrorAction SilentlyContinue
+
+      - name: Build BlueSync-Setup.exe (Inno Setup 6)
+        shell: pwsh
+        run: |
           choco install innosetup -y --no-progress
+          New-Item -ItemType Directory -Force -Path windows-desktop\release | Out-Null
+          Remove-Item -Force -ErrorAction SilentlyContinue windows-desktop\release\BlueSync-Setup.exe
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" }
+          if (-not $iscc -and (Test-Path "C:\Program Files\Inno Setup 6\ISCC.exe")) { $iscc = "C:\Program Files\Inno Setup 6\ISCC.exe" }
+          if (-not $iscc) { throw "ISCC.exe not found after Inno Setup install." }
+          & $iscc windows-desktop\installer\BlueSync.iss
 
-      - name: Build BlueSync-Setup.exe & BlueSync-Setup.msi
+      - name: Build BlueSync-Setup.msi (WiX v5)
+        continue-on-error: true
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path windows-desktop\release | Out-Null
-          Remove-Item -Force -ErrorAction SilentlyContinue windows-desktop\release\BlueSync-Setup.exe, windows-desktop\release\BlueSync-Setup.msi, windows-desktop\release\SHA256SUMS.txt
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" windows-desktop\installer\BlueSync.iss
+          dotnet tool install --global wix --version 5.0.2
+          Remove-Item -Force -ErrorAction SilentlyContinue windows-desktop\release\BlueSync-Setup.msi
           wix build windows-desktop\installer\Product.wxs -arch x64 -o windows-desktop\release\BlueSync-Setup.msi
-          Get-ChildItem windows-desktop\release -Include *.exe,*.msi -File | ForEach-Object {
+
+      - name: Generate SHA-256 Checksums
+        shell: pwsh
+        run: |
+          Remove-Item -Force -ErrorAction SilentlyContinue windows-desktop\release\SHA256SUMS.txt
+          Get-ChildItem windows-desktop\release -File | Where-Object { $_.Extension -in ".exe", ".msi" } | ForEach-Object {
             $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
             "$h  $($_.Name)" | Tee-Object -FilePath windows-desktop\release\SHA256SUMS.txt -Append
           }
@@ -68,11 +82,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: BlueSync-Windows-Release
-          path: |
-            windows-desktop/release/BlueSync-Setup.exe
-            windows-desktop/release/BlueSync-Setup.msi
-            windows-desktop/release/SHA256SUMS.txt
-            windows-desktop/release/README-INSTALL.txt
+          path: windows-desktop/release/*
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -82,10 +92,11 @@ jobs:
           body: |
             ## BlueSync Windows Desktop Release
             - **BlueSync-Setup.exe** — Windows x64 Inno Setup installation wizard (self-contained .NET 8 + WebView2 UI + WMI port monitoring + Bluetooth LE GATT + SQLite + System Tray)
-            - **BlueSync-Setup.msi** — Windows Installer package (WiX v4)
+            - **BlueSync-Setup.msi** — Windows Installer package (included when WiX step succeeds)
             - **SHA256SUMS.txt** — Checksums generated on the Windows build runner
           draft: false
           prerelease: false
+          fail_on_unmatched_files: false
           files: |
             windows-desktop/release/BlueSync-Setup.exe
             windows-desktop/release/BlueSync-Setup.msi

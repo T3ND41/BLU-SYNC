@@ -23,9 +23,7 @@
     </Feature>
 
     <ComponentGroup Id="BlueSyncFiles" Directory="INSTALLFOLDER">
-      <Files Include="..\publish\win-x64\**">
-        <Exclude Files="..\publish\win-x64\**\*.pdb" />
-      </Files>
+      <Files Include="..\publish\win-x64\**" />
     </ComponentGroup>
 
     <Component Id="StartMenuShortcut" Directory="ApplicationProgramsFolder" Guid="*">
