@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="BlueSync"
+    Manufacturer="BlueSync"
+    Version="1.0.0.0"
+    UpgradeCode="9A2D6E4C-7C11-4F81-A8A4-4E5F6A7B8C9D"
+    Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of BlueSync is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="BlueSync" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="BlueSync" />
+    </StandardDirectory>
+
+    <Feature Id="MainApplication" Title="BlueSync Desktop Application" Level="1">
+      <ComponentGroupRef Id="BlueSyncFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+
+    <ComponentGroup Id="BlueSyncFiles" Directory="INSTALLFOLDER">
+      <Files Include="..\publish\win-x64\**">
+        <Exclude Files="..\publish\win-x64\**\*.pdb" />
+      </Files>
+    </ComponentGroup>
+
+    <Component Id="StartMenuShortcut" Directory="ApplicationProgramsFolder" Guid="*">
+      <Shortcut Id="BlueSyncStartMenuShortcut"
+                Name="BlueSync"
+                Description="Universal Bluetooth, Wireless Device &amp; Port Management Centre"
+                Target="[INSTALLFOLDER]BlueSync.exe"
+                WorkingDirectory="INSTALLFOLDER" />
+      <RemoveFolder Id="CleanUpShortCut" Directory="ApplicationProgramsFolder" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\BlueSync" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Package>
+</Wix>

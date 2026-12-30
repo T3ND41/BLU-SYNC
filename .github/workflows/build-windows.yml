@@ -1,50 +1,93 @@
-name: Build BlueSync Windows Installers
+name: Build and Publish BlueSync Windows Release
 
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
+      - master
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
-  build-windows:
+  build-and-release:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+
       - name: Build BlueSync Web UI
+        shell: pwsh
         run: |
-          npm ci
+          npm install
           npm run build
-          New-Item -ItemType Directory -Force -Path windows-desktop/src/BlueSync.Desktop/wwwroot | Out-Null
-          Copy-Item -Recurse -Force dist/* windows-desktop/src/BlueSync.Desktop/wwwroot/
-          if (Test-Path windows-desktop/src/BlueSync.Desktop/wwwroot/downloads) {
-            Remove-Item -Recurse -Force windows-desktop/src/BlueSync.Desktop/wwwroot/downloads
-          }
+          $webRoot = "windows-desktop\src\BlueSync.Desktop\wwwroot"
+          if (Test-Path $webRoot) { Remove-Item -Recurse -Force $webRoot }
+          New-Item -ItemType Directory -Force -Path $webRoot | Out-Null
+          Copy-Item -Recurse -Force dist\* $webRoot\
+          if (Test-Path "$webRoot\downloads") { Remove-Item -Recurse -Force "$webRoot\downloads" }
+
       - name: Run BlueSync.Core xUnit Tests
         run: dotnet test windows-desktop/tests/BlueSync.Tests/BlueSync.Tests.csproj -c Release
+
       - name: Publish Self-Contained Windows x64 App
-        run: dotnet publish windows-desktop/src/BlueSync.Desktop/BlueSync.Desktop.csproj -c Release -r win-x64 --self-contained true -o publish/win-x64
-      - name: Install WiX v4 & Inno Setup
+        run: dotnet publish windows-desktop/src/BlueSync.Desktop/BlueSync.Desktop.csproj -c Release -r win-x64 --self-contained true -o windows-desktop/publish/win-x64
+
+      - name: Install Inno Setup 6 & WiX v4
+        shell: pwsh
         run: |
           dotnet tool install --global wix
           choco install innosetup -y --no-progress
+
       - name: Build BlueSync-Setup.exe & BlueSync-Setup.msi
+        shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path release | Out-Null
-          iscc installer/BlueSync.iss
-          wix build installer/Product.wxs -o release/BlueSync-Setup.msi
-          Get-ChildItem release -Include *.exe,*.msi -File | ForEach-Object {
-            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
-            "$h  $($_.Name)" | Tee-Object -FilePath release/SHA256SUMS.txt -Append
+          New-Item -ItemType Directory -Force -Path windows-desktop\release | Out-Null
+          Remove-Item -Force -ErrorAction SilentlyContinue windows-desktop\release\BlueSync-Setup.exe, windows-desktop\release\BlueSync-Setup.msi, windows-desktop\release\SHA256SUMS.txt
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" windows-desktop\installer\BlueSync.iss
+          wix build windows-desktop\installer\Product.wxs -arch x64 -o windows-desktop\release\BlueSync-Setup.msi
+          Get-ChildItem windows-desktop\release -Include *.exe,*.msi -File | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)" | Tee-Object -FilePath windows-desktop\release\SHA256SUMS.txt -Append
           }
-      - name: Upload Installer Artifacts
+          if (Test-Path public\downloads\README-INSTALL.txt) {
+            Copy-Item -Force public\downloads\README-INSTALL.txt windows-desktop\release\README-INSTALL.txt
+          }
+
+      - name: Upload Actions Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: BlueSync-Windows-Release
-          path: release/*
+          path: |
+            windows-desktop/release/BlueSync-Setup.exe
+            windows-desktop/release/BlueSync-Setup.msi
+            windows-desktop/release/SHA256SUMS.txt
+            windows-desktop/release/README-INSTALL.txt
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
+          name: BlueSync ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
+          body: |
+            ## BlueSync Windows Desktop Release
+            - **BlueSync-Setup.exe** — Windows x64 Inno Setup installation wizard (self-contained .NET 8 + WebView2 UI + WMI port monitoring + Bluetooth LE GATT + SQLite + System Tray)
+            - **BlueSync-Setup.msi** — Windows Installer package (WiX v4)
+            - **SHA256SUMS.txt** — Checksums generated on the Windows build runner
+          draft: false
+          prerelease: false
+          files: |
+            windows-desktop/release/BlueSync-Setup.exe
+            windows-desktop/release/BlueSync-Setup.msi
+            windows-desktop/release/SHA256SUMS.txt
+            windows-desktop/release/README-INSTALL.txt
