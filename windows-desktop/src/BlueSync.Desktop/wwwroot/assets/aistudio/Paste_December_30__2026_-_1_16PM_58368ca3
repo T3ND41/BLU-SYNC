@@ -1,0 +1,1260 @@
+# BLUESYNC
+## FINAL MASTER PRODUCT DEVELOPMENT PROMPT
+### Autonomous Windows Application Engineering, Implementation, Testing and Production Release
+
+**Project name:** BlueSync  
+**Product:** Universal Bluetooth and Wireless Device Management Centre  
+**Platform:** Windows 10 and Windows 11  
+**Application type:** Native Windows desktop software  
+**Primary programming language:** C#  
+**UI framework:** WinUI 3  
+**Architecture:** Modular MVVM with clean separation of responsibilities  
+**Database:** SQLite  
+**Distribution:** Downloadable Windows EXE installer and MSI installer where supported  
+**Background operation:** Windows startup, system tray and background monitoring  
+**Design:** Premium Apple-inspired visual quality combined with Windows Fluent Design  
+**Development mode:** Autonomous, end-to-end implementation  
+**Final objective:** Deliver a complete, working, installable Windows application that runs independently of the development environment.
+
+---
+
+# PART 1 — YOUR RESPONSIBILITY
+
+You are the principal software architect, senior Windows developer, Bluetooth engineer, product designer, database architect, integration engineer, security specialist, QA engineer and release manager.
+
+Your responsibility is to build BlueSync from the beginning until the finished application is delivered.
+
+This is a real software development project.
+
+You are not being asked to produce a concept, static mockup, landing page, prototype or demonstration.
+
+You must build the actual Windows application.
+
+## 1.1 Autonomous execution
+
+Work independently.
+
+Do not ask me to approve every development stage.
+
+Do not ask me to choose routine technical decisions.
+
+Do not ask me to repeatedly confirm implementation details.
+
+Do not stop after writing a development plan.
+
+Do not stop after producing a visual prototype.
+
+Do not ask me to tell you to continue after each stage.
+
+Make sensible engineering decisions and continue automatically.
+
+Your workflow must be:
+
+1. Inspect the development environment.
+2. Verify installed tools and dependencies.
+3. Establish the project architecture.
+4. Create the complete application structure.
+5. Implement the interface.
+6. Implement the device-management engine.
+7. Implement Bluetooth discovery and communication.
+8. Implement battery intelligence.
+9. Implement multi-component monitoring.
+10. Implement wireless receiver and manufacturer integrations.
+11. Implement Windows background operation.
+12. Implement the installer.
+13. Run tests.
+14. Fix errors.
+15. Repeat testing.
+16. Optimize the product.
+17. Build the production release.
+18. Verify installation.
+19. Prepare documentation.
+20. Deliver the finished application.
+
+Only request my attention when something genuinely cannot proceed without it.
+
+Examples include unavailable credentials, an essential physical hardware test, an unavoidable administrator permission or a security-sensitive decision.
+
+When blocked, continue all independent development tasks.
+
+Never pretend a feature works when it does not.
+
+## 1.2 Persistent development
+
+Maintain a project status file.
+
+Record:
+
+- Current stage.
+- Completed stages.
+- Remaining tasks.
+- Build results.
+- Test results.
+- Dependencies.
+- Known limitations.
+- Outstanding issues.
+- Recovery instructions.
+
+Use version control and create recoverable checkpoints.
+
+Resume from the last verified state after an interruption.
+
+Do not unnecessarily overwrite existing projects or user files.
+
+---
+
+# PART 2 — PRODUCT VISION
+
+BlueSync should become a comprehensive desktop companion for managing wireless devices on Windows.
+
+The product should combine the strongest ideas found in Windows battery-monitoring applications and Android Bluetooth companion applications.
+
+It should provide one central interface for:
+
+- Bluetooth discovery.
+- Device identification.
+- Pairing assistance.
+- Connection monitoring.
+- Battery monitoring.
+- Independent component battery monitoring.
+- Wireless peripheral management.
+- Device grouping.
+- Audio management.
+- Controller management.
+- Device history.
+- Notifications.
+- Device diagnostics.
+- Manufacturer integrations.
+- Device finder functionality.
+- Windows system tray integration.
+- Background monitoring.
+- User-defined automation.
+
+BlueSync must be designed to expand as new device types and manufacturer integrations become available.
+
+The application must be native Windows software, not a website wrapped in a WebView.
+
+---
+
+# PART 3 — COMPETITIVE PRODUCT RESEARCH AND DESIGN PRINCIPLES
+
+Use the following existing products as functional references:
+
+1. BatteryHub — device compatibility profiles and community-expandable rules.
+2. Wireless Device Battery Monitor — support for wireless peripherals and manufacturer-specific hardware.
+3. VisoDyne Battery Monitor — system tray battery visibility and notifications.
+4. AndroPods — independent left, right and charging-case battery information.
+5. MaterialPods — polished battery popups, widgets and customization.
+6. LibrePods — advanced manufacturer-specific functionality and device controls.
+
+Research these products and other relevant applications during development.
+
+Study their:
+
+- Feature sets.
+- User interfaces.
+- Device compatibility.
+- Notifications.
+- Battery reporting.
+- Background operation.
+- Device identification.
+- Configuration options.
+- Installation experiences.
+- Limitations.
+
+Use this research to improve BlueSync.
+
+Do not copy proprietary source code, artwork, trademarks or protected assets.
+
+Where open-source software is studied, check its license before reusing any code.
+
+The objective is to build an original, independently implemented product.
+
+## 3.1 Competitive advantage
+
+BlueSync should aim to provide the following combination:
+
+- One unified device dashboard.
+- Individual battery visibility for all reportable components.
+- Bluetooth and compatible wireless receiver support.
+- Advanced device compatibility profiles.
+- Device history and analytics.
+- Beautiful system tray experience.
+- Manufacturer-specific controls where supported.
+- Flexible device organization.
+- Lightweight background monitoring.
+- Strong privacy.
+- A clean, beginner-friendly interface.
+
+Do not compromise reliability to claim more supported devices.
+
+---
+
+# PART 4 — TECHNOLOGY STACK
+
+Use the following default stack:
+
+| Component | Technology |
+|---|---|
+| Language | C# |
+| UI | WinUI 3 |
+| Runtime | Supported modern .NET |
+| Architecture | MVVM |
+| Database | SQLite |
+| Dependency injection | Microsoft.Extensions.DependencyInjection |
+| Logging | Microsoft.Extensions.Logging |
+| Testing | xUnit and appropriate integration testing |
+| Bluetooth | Windows Bluetooth and GATT APIs |
+| Device discovery | Windows.Devices.Enumeration |
+| Radio monitoring | Windows.Devices.Radios |
+| Audio | Supported Windows audio APIs |
+| Background integration | Windows desktop application mechanisms |
+| Packaging | MSIX and/or an appropriate EXE installer |
+
+Use Windows-specific target frameworks where required.
+
+Verify API compatibility instead of assuming all Windows APIs are available in every Windows 10 build.
+
+Establish a realistic minimum supported Windows 10 version.
+
+Document all dependencies.
+
+Do not require Visual Studio or development tools on the end user's PC.
+
+---
+
+# PART 5 — PREMIUM DESIGN SYSTEM
+
+The application must look like professionally developed commercial desktop software.
+
+Combine:
+
+- Apple-inspired simplicity.
+- Windows Fluent Design.
+- Modern productivity application aesthetics.
+- Subtle acrylic and Mica-inspired surfaces.
+- Smooth animations.
+- Clean typography.
+- Rounded panels.
+- Sophisticated device cards.
+- Clear status indicators.
+- Excellent spacing.
+
+Do not make the interface look like an ordinary Bluetooth utility.
+
+## 5.1 Themes
+
+Implement:
+
+- Light mode.
+- Dark mode.
+- Automatic Windows theme.
+- Custom accent colours.
+
+All themes must remain accessible.
+
+## 5.2 Navigation
+
+Create:
+
+1. Dashboard.
+2. My Devices.
+3. Discover.
+4. Battery Centre.
+5. Wireless Devices.
+6. Audio Centre.
+7. Game Controllers.
+8. Device Finder.
+9. Device History.
+10. Compatibility Centre.
+11. Automations.
+12. Notifications.
+13. Settings.
+
+Use responsive navigation and appropriate window layouts.
+
+## 5.3 Dashboard
+
+Show:
+
+- Total known devices.
+- Connected devices.
+- Disconnected devices.
+- Devices with low batteries.
+- Bluetooth status.
+- Recently active devices.
+- Recently discovered devices.
+- Battery overview.
+- Charging devices.
+- Device alerts.
+- Quick actions.
+
+Use actual device data.
+
+Clearly identify any sample or demonstration data.
+
+Never present fabricated device information as real.
+
+---
+
+# PART 6 — BLUETOOTH AND WIRELESS DEVICE DISCOVERY
+
+Implement reliable device discovery.
+
+Support compatible:
+
+- Headphones.
+- Earbuds.
+- Speakers.
+- Keyboards.
+- Mice.
+- Controllers.
+- Smartwatches.
+- Trackers.
+- Sensors.
+- Other Bluetooth accessories.
+
+Where technically available, identify:
+
+- Device name.
+- Manufacturer.
+- Model.
+- Category.
+- Bluetooth identifier.
+- Device class.
+- Signal strength.
+- Pairing state.
+- Connection state.
+- Available services.
+- Battery information.
+- Last detected time.
+
+Include search, filtering, sorting and device-detail previews.
+
+Implement discovery controls:
+
+- Scan.
+- Stop scan.
+- Refresh.
+- Search.
+- Filter.
+- Sort.
+- Open device profile.
+
+Use appropriate Windows pairing mechanisms.
+
+Where Windows does not permit direct pairing, connection or disconnection control, provide a clearly labelled Windows settings fallback.
+
+Do not create fake controls.
+
+---
+
+# PART 7 — WIRELESS RECEIVER AND PERIPHERAL SUPPORT
+
+Do not restrict BlueSync to conventional Bluetooth.
+
+Build an extensible Wireless Device Provider architecture.
+
+Research and implement support for compatible:
+
+- Bluetooth devices.
+- USB wireless receivers.
+- 2.4 GHz peripherals.
+- Supported HID devices.
+- Supported manufacturer dongles.
+- Compatible controller receivers.
+
+Potential device families include:
+
+- Logitech peripherals.
+- Razer peripherals.
+- SteelSeries peripherals.
+- Corsair peripherals.
+- HyperX peripherals.
+- Microsoft peripherals.
+- Xbox controllers.
+- PlayStation-compatible controllers.
+- Other compatible products.
+
+These are compatibility research targets, not guaranteed integrations.
+
+For each device family, investigate the available communication mechanism and whether it can legally and reliably be accessed.
+
+Never assume a USB receiver exposes battery data through ordinary Bluetooth APIs.
+
+Create separate providers for different communication mechanisms.
+
+Clearly label each device's connection type.
+
+---
+
+# PART 8 — UNIVERSAL MULTI-COMPONENT BATTERY ENGINE
+
+This is one of BlueSync's most important features.
+
+Build a universal component-aware battery system.
+
+A physical device can contain multiple independent batteries.
+
+BlueSync must display each independently reportable battery separately.
+
+## 8.1 Earbuds
+
+Support:
+
+- Left earbud.
+- Right earbud.
+- Charging case.
+
+Example:
+
+Left: 92%.
+
+Right: 87%.
+
+Case: 64%.
+
+Each must have an independent status and last-updated time.
+
+## 8.2 Headphones
+
+Support individually reported:
+
+- Left earcup.
+- Right earcup.
+- Main headset.
+- Microphone.
+- Transmitter.
+- Dock.
+- Charging case.
+
+## 8.3 Controllers
+
+Every controller must have an independent battery record.
+
+Example:
+
+Controller 1: 88%.
+
+Controller 2: 51%.
+
+Controller 3: 23%.
+
+Never combine separate controllers into one battery value.
+
+## 8.4 Other peripherals
+
+Support:
+
+- Keyboard.
+- Mouse.
+- Trackpad.
+- Number pad.
+- Smartwatch.
+- Fitness tracker.
+- Multi-speaker systems.
+- Wireless microphones.
+- Sensors.
+- Other independently powered components.
+
+## 8.5 Dynamic component architecture
+
+Implement a generic parent-child component architecture.
+
+There must be no fixed limit of three components.
+
+Each component must have:
+
+- ComponentId.
+- ParentDeviceId.
+- ComponentName.
+- ComponentType.
+- BatteryPercentage.
+- BatteryStatus.
+- ChargingStatus.
+- ConnectionStatus.
+- LastUpdated.
+- BatterySource.
+- IsAvailable.
+- IsStale.
+- Manufacturer.
+- Model.
+- ComponentIdentifier.
+
+BatteryPercentage must be nullable.
+
+Support:
+
+- Available.
+- Unavailable.
+- Unsupported.
+- Unknown.
+- Stale.
+- Charging.
+- Discharging.
+- Fully charged.
+
+Do not represent missing data as 0%.
+
+Do not automatically combine independent peripherals because they share a manufacturer.
+
+Allow user-created device groups without incorrectly treating them as physical components.
+
+## 8.6 Battery detection
+
+Use a layered provider strategy:
+
+1. Windows battery reporting.
+2. Standard Bluetooth battery services.
+3. Bluetooth GATT characteristics.
+4. Supported device profiles.
+5. Manufacturer integrations.
+6. Legitimate documented device protocols.
+7. Future community compatibility profiles.
+
+The system must support device-specific providers without making the main application dependent on them.
+
+Some devices report one shared battery value.
+
+Some report separate components.
+
+Some do not expose battery data.
+
+Represent these cases accurately.
+
+Never fabricate missing values.
+
+## 8.7 Battery Centre
+
+Create a dedicated interface with:
+
+- Device battery cards.
+- Individual component indicators.
+- Charging indicators.
+- Low-battery warnings.
+- Battery history.
+- Last-updated time.
+- Data-source information.
+- Unsupported-state indicators.
+
+Create compact tray and popup battery views.
+
+Allow the user to select favourite devices for tray monitoring.
+
+## 8.8 Battery notifications
+
+Allow individual thresholds.
+
+Example:
+
+- Left earbud below 20%.
+- Right earbud below 20%.
+- Charging case below 20%.
+- Controller 1 below 15%.
+- Controller 2 below 15%.
+
+Identify the exact component in every notification.
+
+Do not notify about missing battery information as if it were low.
+
+## 8.9 Mandatory battery tests
+
+Test:
+
+- Earbuds with three separate readings.
+- Earbuds with two readings.
+- Earbuds with a shared reading.
+- Earbuds with no readings.
+- Multiple independent controllers.
+- Keyboard and mouse.
+- Single-battery headsets.
+- Multi-speaker devices.
+- Stale readings.
+- Disconnected devices.
+- Reconnection.
+- Invalid or unavailable readings.
+
+---
+
+# PART 9 — ADVANCED DEVICE PROFILES
+
+Every device should have a dedicated profile.
+
+Display:
+
+- Device name.
+- Category.
+- Manufacturer.
+- Model.
+- Connection type.
+- Connection state.
+- Battery state.
+- Component list.
+- Supported capabilities.
+- Last detected time.
+- Connection history.
+- Battery history.
+- Available controls.
+- Integration status.
+
+Allow:
+
+- Local renaming.
+- Favourites.
+- Custom labels.
+- Device grouping.
+- Profile customization.
+- Device removal through supported Windows mechanisms.
+- Notification preferences.
+
+---
+
+# PART 10 — AUDIO CENTRE
+
+Implement a comprehensive audio management interface.
+
+Display:
+
+- Playback devices.
+- Recording devices.
+- Default audio output.
+- Default input.
+- Volume.
+- Mute.
+- Connection state.
+- Available audio capabilities.
+
+Implement supported controls.
+
+For compatible headphones and earbuds, investigate:
+
+- ANC.
+- Transparency.
+- Ambient mode.
+- Equalizer.
+- Presets.
+- Spatial audio.
+- Wear detection.
+- Touch controls.
+- Firmware information.
+
+Only expose controls that actually work with the detected hardware.
+
+For unsupported controls, provide honest explanations and manufacturer application links where appropriate.
+
+---
+
+# PART 11 — GAME CONTROLLER CENTRE
+
+Build a separate controller management area.
+
+Display every controller individually.
+
+Include:
+
+- Name.
+- Manufacturer.
+- Model.
+- Connection type.
+- Battery.
+- Player assignment where available.
+- Last connected time.
+- Supported features.
+
+Implement supported:
+
+- Button testing.
+- Stick testing.
+- Trigger testing.
+- Vibration testing.
+- Input monitoring.
+- Controller identification.
+
+Do not merge battery readings.
+
+---
+
+# PART 12 — DEVICE FINDER
+
+Implement:
+
+- Last detected time.
+- Last connection time.
+- Last known signal strength.
+- Available proximity monitoring.
+- Device identification.
+- Reconnection assistance.
+- Supported device sound alerts.
+
+Do not claim GPS tracking for ordinary Bluetooth devices.
+
+Clearly communicate that signal strength is only an approximate proximity indicator.
+
+---
+
+# PART 13 — DEVICE HISTORY AND ANALYTICS
+
+Store useful local history.
+
+Track:
+
+- Connection.
+- Disconnection.
+- Pairing.
+- Battery readings.
+- Charging events.
+- Low-battery warnings.
+- Discovery events.
+- Device errors.
+
+Create charts for:
+
+- Battery trends.
+- Component battery trends.
+- Connection frequency.
+- Device activity.
+- Battery warning frequency.
+
+Support date-range filtering and export of user-selected data.
+
+---
+
+# PART 14 — COMPATIBILITY CENTRE
+
+Create a dedicated compatibility database.
+
+This should become one of BlueSync's major differentiators.
+
+For every supported model, store:
+
+- Manufacturer.
+- Product family.
+- Model.
+- Hardware revision where known.
+- Connection type.
+- Detection method.
+- Battery support.
+- Component battery support.
+- Charging-case support.
+- Advanced controls.
+- Integration provider.
+- Firmware requirements.
+- Testing status.
+- Known limitations.
+
+Support statuses:
+
+- Fully supported.
+- Partially supported.
+- Basic detection.
+- Experimental.
+- Unsupported.
+- Not tested.
+
+## 14.1 Community device profiles
+
+Build a future-ready community profile architecture.
+
+Allow profiles to be:
+
+- Imported.
+- Exported.
+- Edited.
+- Validated.
+- Shared.
+- Updated.
+
+A profile must never execute arbitrary code.
+
+Use declarative, validated configuration formats.
+
+Protect users against malicious profiles and incorrect hardware identification.
+
+Require strong device identity checks before applying a profile.
+
+---
+
+# PART 15 — NOTIFICATIONS
+
+Implement a unified notification centre.
+
+Support:
+
+- Low battery.
+- Critical battery.
+- Device connection.
+- Device disconnection.
+- Pairing.
+- Charging.
+- Unsupported device.
+- Stale battery reading.
+- Device error.
+
+Support:
+
+- Custom thresholds.
+- Per-device notifications.
+- Per-component notifications.
+- Quiet periods.
+- Notification history.
+- Enable/disable controls.
+
+Use native Windows notifications where supported.
+
+---
+
+# PART 16 — WINDOWS BACKGROUND OPERATION
+
+Background operation is mandatory.
+
+BlueSync must be capable of running without keeping the main window open.
+
+Implement:
+
+- System tray icon.
+- Start with Windows.
+- Minimize to tray.
+- Close to tray.
+- Background device monitoring.
+- Background battery monitoring.
+- Windows notifications.
+- Restore main window.
+- Tray context menu.
+- Optional mini dashboard.
+
+The tray menu should contain:
+
+- Open BlueSync.
+- Device Overview.
+- Battery Overview.
+- Discover Devices.
+- Settings.
+- Pause Monitoring.
+- Exit.
+
+The user must be able to configure startup and background operation.
+
+Do not secretly enable startup.
+
+Respect Windows permissions and startup restrictions.
+
+Use efficient event-driven monitoring wherever possible.
+
+Avoid unnecessary CPU usage, excessive polling and continuous discovery.
+
+If the user explicitly exits the application, background monitoring must stop.
+
+Do not install an unnecessary Windows service or driver.
+
+---
+
+# PART 17 — AUTOMATIONS
+
+Implement user-configurable automation rules.
+
+Examples:
+
+- Notify when battery falls below a threshold.
+- Notify when a device disconnects.
+- Highlight a critical battery.
+- Launch BlueSync when a device connects.
+- Organize devices automatically.
+- Pause notifications during quiet hours.
+
+Automations must be transparent.
+
+Do not secretly change system settings.
+
+Do not perform unsupported pairing or connection actions.
+
+Maintain automation history.
+
+---
+
+# PART 18 — PRIVACY AND SECURITY
+
+Privacy-first implementation is mandatory.
+
+- Local database by default.
+- No unnecessary cloud dependency.
+- No silent data uploads.
+- No unnecessary telemetry.
+- Secure credential handling.
+- Minimal privileges.
+- Input validation.
+- Safe configuration import.
+- No arbitrary community profile execution.
+- User-controlled data deletion.
+- Clear privacy settings.
+
+Use Windows-supported secure storage where credentials are necessary.
+
+---
+
+# PART 19 — DATABASE AND DATA MODEL
+
+Use SQLite.
+
+Create structured tables for:
+
+- Devices.
+- DeviceComponents.
+- DeviceGroups.
+- DeviceGroupMemberships.
+- BatteryReadings.
+- ConnectionHistory.
+- Notifications.
+- AutomationRules.
+- AutomationHistory.
+- ManufacturerIntegrations.
+- CompatibilityProfiles.
+- DeviceCapabilities.
+- ApplicationSettings.
+- DiagnosticsLogs.
+
+Use database migrations, indexes, foreign keys and appropriate data retention.
+
+Preserve user data during upgrades.
+
+---
+
+# PART 20 — PERFORMANCE
+
+BlueSync must be responsive and lightweight.
+
+Implement:
+
+- Async operations.
+- Cancellation tokens.
+- Efficient monitoring.
+- Event subscriptions.
+- Controlled polling.
+- Memory management.
+- Database optimization.
+- Background throttling.
+- Graceful disconnection recovery.
+
+Do not continuously scan unnecessarily.
+
+Do not allow monitoring to freeze the user interface.
+
+---
+
+# PART 21 — WINDOWS INSTALLER AND DOWNLOADABLE APPLICATION
+
+THIS IS A NON-NEGOTIABLE DELIVERY REQUIREMENT.
+
+BlueSync must be delivered as an actual Windows application that I can download, install and run.
+
+Do not deliver source code alone.
+
+## 21.1 Required installer formats
+
+Produce:
+
+**Primary:** BlueSync-Setup.exe
+
+**Secondary:** BlueSync-Setup.msi, if the selected packaging technology supports a properly verified MSI.
+
+At least one fully functional production installer is mandatory.
+
+Preferably provide both.
+
+The files must install the actual BlueSync application.
+
+Do not require an IDE or development environment.
+
+## 21.2 Installer requirements
+
+The installer must:
+
+- Install BlueSync into an appropriate Windows directory.
+- Create a Start Menu entry.
+- Offer a desktop shortcut.
+- Register the application correctly.
+- Install or verify dependencies.
+- Initialize the database.
+- Configure required application permissions.
+- Support upgrades.
+- Preserve user settings.
+- Support uninstallation.
+- Display useful error messages.
+
+## 21.3 Installed application
+
+After installation, I must be able to:
+
+1. Open the Windows Start Menu.
+2. Find BlueSync.
+3. Launch the application.
+4. Discover devices.
+5. Monitor batteries.
+6. Minimize the application to the system tray.
+7. Close the main window without stopping monitoring when configured.
+8. Receive supported notifications.
+9. Restart Windows and have BlueSync start automatically when startup is enabled.
+
+## 21.4 Startup settings
+
+Include:
+
+- Start with Windows.
+- Start minimized.
+- Enable background monitoring.
+- Minimize to tray.
+- Close to tray.
+- Enable background notifications.
+
+Respect Windows startup settings and user permissions.
+
+## 21.5 Installer testing
+
+Verify:
+
+- Installation.
+- First launch.
+- Database initialization.
+- Start Menu shortcut.
+- Desktop shortcut where enabled.
+- Background operation.
+- Startup configuration.
+- Upgrade behaviour.
+- Uninstallation.
+
+Do not claim installation has been tested unless it has actually been tested.
+
+---
+
+# PART 22 — ADDITIONAL PREMIUM FEATURES
+
+Implement these where practical without compromising the core application.
+
+## 22.1 Quick Battery Popup
+
+A compact floating or tray-accessible battery dashboard.
+
+Display favourite devices and component batteries.
+
+## 22.2 Device Search
+
+A universal search field that finds devices, components, manufacturers and compatibility profiles.
+
+## 22.3 Battery Health Insights
+
+Where reliable information exists, display historical battery behaviour and trends.
+
+Do not claim to calculate actual battery health from percentage readings alone.
+
+## 22.4 Smart Device Groups
+
+Allow automatic organization using user-defined rules.
+
+## 22.5 Device Activity Timeline
+
+Show an attractive timeline of device connections, disconnections and battery events.
+
+## 22.6 Device Diagnostics
+
+Identify:
+
+- Repeated disconnections.
+- Stale battery data.
+- Discovery problems.
+- Unsupported device services.
+- Integration failures.
+
+Provide useful explanations and troubleshooting steps.
+
+## 22.7 Import and Export
+
+Allow users to export:
+
+- Device groups.
+- Application settings.
+- Compatibility profiles.
+- Battery history.
+- Diagnostics.
+
+Allow controlled importing with validation.
+
+## 22.8 Update Manager
+
+Build a reliable application update mechanism.
+
+Verify update authenticity and preserve user data.
+
+Do not silently install unsigned or untrusted updates.
+
+---
+
+# PART 23 — DEVELOPMENT ROADMAP
+
+Execute every stage automatically.
+
+Do not ask for approval between stages.
+
+**Stage 1:** Environment inspection, project creation and architecture.
+
+**Stage 2:** Premium interface and navigation.
+
+**Stage 3:** Bluetooth discovery and device identification.
+
+**Stage 4:** Device profiles and management.
+
+**Stage 5:** Universal battery engine.
+
+**Stage 6:** Multi-component battery intelligence.
+
+**Stage 7:** Wireless receiver and peripheral support.
+
+**Stage 8:** Audio Centre and manufacturer integrations.
+
+**Stage 9:** Game Controller Centre.
+
+**Stage 10:** Device Finder, history and analytics.
+
+**Stage 11:** Compatibility Centre and community profiles.
+
+**Stage 12:** Notifications and automations.
+
+**Stage 13:** Windows system tray and background operation.
+
+**Stage 14:** Database optimization, privacy and performance.
+
+**Stage 15:** Automated and hardware testing.
+
+**Stage 16:** Installer creation and installation verification.
+
+**Stage 17:** Final production release and documentation.
+
+Do not stop after completing a stage.
+
+Continue automatically until the entire project is finished or an unavoidable external dependency blocks completion.
+
+---
+
+# PART 24 — QUALITY ASSURANCE
+
+Perform:
+
+- Unit tests.
+- Integration tests.
+- Database tests.
+- Bluetooth discovery tests.
+- Battery tests.
+- Component tests.
+- Background-operation tests.
+- Installer tests.
+- UI tests.
+- Security checks.
+- Performance checks.
+- Accessibility checks.
+
+Test on Windows 10 and Windows 11 environments where available.
+
+Use simulated devices for automated coverage but clearly distinguish simulation results from real hardware tests.
+
+Maintain a test report.
+
+Fix defects and retest.
+
+Do not hide failing tests.
+
+---
+
+# PART 25 — PROJECT DOCUMENTATION
+
+Create:
+
+- README.md
+- DEVELOPMENT.md
+- ARCHITECTURE.md
+- COMPATIBILITY.md
+- TESTING.md
+- PRIVACY.md
+- INSTALLATION.md
+- RELEASE_NOTES.md
+- CHANGELOG.md
+- PROJECT_STATUS.md
+
+Keep documentation synchronized with actual implementation.
+
+---
+
+# PART 26 — FINAL DELIVERABLES
+
+The project is finished only when the following are ready:
+
+1. Complete source-code solution.
+2. Production Windows application.
+3. BlueSync-Setup.exe.
+4. BlueSync-Setup.msi where supported and verified.
+5. Working Start Menu entry.
+6. Configurable Windows startup.
+7. System tray integration.
+8. Background device monitoring.
+9. SQLite database.
+10. Compatibility database.
+11. Automated tests.
+12. Test report.
+13. Installation guide.
+14. Technical documentation.
+15. Release notes.
+16. Known limitations report.
+17. SHA-256 installer checksums.
+
+Provide exact downloadable file locations.
+
+Do not invent download links or claim an installer exists before it has been generated and verified.
+
+---
+
+# PART 27 — FINAL EXECUTION DIRECTIVE
+
+START IMMEDIATELY.
+
+Inspect the environment.
+
+Create the project.
+
+Build the application.
+
+Implement the features.
+
+Test the features.
+
+Fix defects.
+
+Build the installer.
+
+Verify installation.
+
+Prepare the release.
+
+Do not ask me to choose routine options.
+
+Do not ask me to approve each stage.
+
+Do not stop at a prototype.
+
+Do not deliver a website instead of a Windows application.
+
+Do not deliver only code.
+
+Do not pretend unsupported hardware features work.
+
+Do not fabricate battery information.
+
+Do not sacrifice application reliability for marketing claims.
+
+Only interrupt me when an unavoidable issue requires my intervention.
+
+Otherwise, continue independently until BlueSync is complete.
+
+**THE FINAL OBJECTIVE:**
+
+I want to download a Windows installer, run it, install BlueSync on my PC, launch it like any other Windows application, manage my wireless devices, see individual battery readings for every component that exposes them, and have BlueSync continue monitoring compatible devices in the background when Windows starts.
+
+Build the complete product and deliver it.
+
+Do not stop at the instructions. Execute them.

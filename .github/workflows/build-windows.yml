@@ -1,0 +1,50 @@
+name: Build BlueSync Windows Installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build BlueSync Web UI
+        run: |
+          npm ci
+          npm run build
+          New-Item -ItemType Directory -Force -Path windows-desktop/src/BlueSync.Desktop/wwwroot | Out-Null
+          Copy-Item -Recurse -Force dist/* windows-desktop/src/BlueSync.Desktop/wwwroot/
+          if (Test-Path windows-desktop/src/BlueSync.Desktop/wwwroot/downloads) {
+            Remove-Item -Recurse -Force windows-desktop/src/BlueSync.Desktop/wwwroot/downloads
+          }
+      - name: Run BlueSync.Core xUnit Tests
+        run: dotnet test windows-desktop/tests/BlueSync.Tests/BlueSync.Tests.csproj -c Release
+      - name: Publish Self-Contained Windows x64 App
+        run: dotnet publish windows-desktop/src/BlueSync.Desktop/BlueSync.Desktop.csproj -c Release -r win-x64 --self-contained true -o publish/win-x64
+      - name: Install WiX v4 & Inno Setup
+        run: |
+          dotnet tool install --global wix
+          choco install innosetup -y --no-progress
+      - name: Build BlueSync-Setup.exe & BlueSync-Setup.msi
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          iscc installer/BlueSync.iss
+          wix build installer/Product.wxs -o release/BlueSync-Setup.msi
+          Get-ChildItem release -Include *.exe,*.msi -File | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash
+            "$h  $($_.Name)" | Tee-Object -FilePath release/SHA256SUMS.txt -Append
+          }
+      - name: Upload Installer Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: BlueSync-Windows-Release
+          path: release/*

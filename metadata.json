@@ -1,0 +1,6 @@
+{
+  "name": "BlueSync",
+  "description": "Universal Bluetooth and wireless device management workspace with multi-component battery monitoring, compatibility profiles, system tray controls, and a ready-to-build Windows WinUI 3 installer kit.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
