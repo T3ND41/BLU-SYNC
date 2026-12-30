@@ -2,9 +2,12 @@ import React from 'react';
 import {
   BatteryCharging,
   Ear,
+  FolderOpen,
   Headphones,
+  Minus,
   Pause,
   Play,
+  Plus,
   Repeat,
   Repeat1,
   RotateCcw,
@@ -209,6 +212,11 @@ interface PodsControlDeckProps {
   onUpdateCapability: (deviceId: string, patch: Partial<DeviceCapabilities>) => void;
   criticalThreshold: number;
   staleAfterMinutes: number;
+  isNativeHost?: boolean;
+  hasRealAudio?: boolean;
+  onLoadAudioFiles?: (files: FileList) => void;
+  onNativeVolumeStep?: (delta: 'up' | 'down') => void;
+  onConnectBluetooth?: () => void;
 }
 
 export function PodsControlDeck({
@@ -229,10 +237,18 @@ export function PodsControlDeck({
   onUpdateCapability,
   criticalThreshold,
   staleAfterMinutes,
+  isNativeHost = false,
+  hasRealAudio = false,
+  onLoadAudioFiles,
+  onNativeVolumeStep,
+  onConnectBluetooth,
 }: PodsControlDeckProps) {
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const activeDevice =
     earbudDevices.find((d) => d.id === activePodId) ?? earbudDevices[0];
   const track = playback.tracks[playback.currentIndex] ?? playback.tracks[0];
+  const hasTrack = Boolean(track);
+  const safeDuration = track && track.durationSec > 0 ? track.durationSec : 1;
 
   const leftComp = activeDevice?.components.find((c) => c.componentType === 'Left Earbud');
   const rightComp = activeDevice?.components.find((c) => c.componentType === 'Right Earbud');
@@ -262,9 +278,22 @@ export function PodsControlDeck({
               {activeDevice?.customLabel || activeDevice?.name || 'Wireless Pods'}
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              {activeDevice?.manufacturer} · {activeDevice?.connectionType} · Left, right &amp; case reported independently
+              {activeDevice
+                ? `${activeDevice.manufacturer} · ${activeDevice.connectionType} · Left, right & case reported independently`
+                : isNativeHost
+                  ? 'No earbuds with separate Left/Right/Case battery telemetry detected yet.'
+                  : 'Connect Bluetooth earbuds or load local audio files to use live controls.'}
             </p>
           </div>
+          {!activeDevice && onConnectBluetooth && (
+            <button
+              type="button"
+              onClick={onConnectBluetooth}
+              className="glass-inset rounded-xl px-3 py-1.5 text-xs font-medium accent-text hover:bg-white/80 dark:hover:bg-white/15 whitespace-nowrap shrink-0"
+            >
+              Connect Bluetooth
+            </button>
+          )}
 
           {earbudDevices.length > 1 && (
             <div className="glass-inset inline-flex items-center gap-1 rounded-xl p-1">
@@ -367,18 +396,63 @@ export function PodsControlDeck({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              {playback.isPlaying ? 'Now playing · Simulated deck' : 'Paused · Simulated deck'}
+              {isNativeHost
+                ? hasTrack
+                  ? `${playback.isPlaying ? 'Now playing' : 'Paused'} · ${track.sourceLabel || 'Windows Media'}`
+                  : 'Windows media keys ready'
+                : hasRealAudio
+                  ? `${playback.isPlaying ? 'Playing' : 'Paused'} · Local audio`
+                  : hasTrack
+                    ? `${playback.isPlaying ? 'Now playing' : 'Paused'} · Demo deck`
+                    : 'No audio loaded'}
             </div>
             <h2 className="mt-1 truncate text-lg font-semibold text-slate-900 dark:text-slate-100">
-              {track.title}
+              {hasTrack
+                ? track.title
+                : isNativeHost
+                  ? 'Press Play to control active player'
+                  : 'Open audio files to play'}
             </h2>
             <p className="truncate text-xs text-slate-600 dark:text-slate-400">
-              {track.artist} · {track.album}
+              {hasTrack
+                ? [track.artist, track.album].filter(Boolean).join(' · ') || track.sampleRate
+                : isNativeHost
+                  ? 'Controls Spotify, YouTube, Chrome, Edge, or VLC via Windows.'
+                  : 'Select MP3, WAV, FLAC, or M4A files from your device.'}
             </p>
           </div>
-          <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
-            {track.sampleRate}
-          </span>
+          <div className="flex flex-col items-end gap-1.5 shrink-0">
+            {onLoadAudioFiles && !isNativeHost && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="audio/*"
+                  multiple
+                  className="hidden"
+                  onChange={(e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                      onLoadAudioFiles(e.target.files);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="glass-inset inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[11px] font-medium accent-text hover:bg-white/80 dark:hover:bg-white/15 whitespace-nowrap shrink-0"
+                >
+                  <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  {hasRealAudio ? 'Add audio' : 'Open audio'}
+                </button>
+              </>
+            )}
+            {hasTrack && (
+              <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                {track.sampleRate}
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Scrubber */}
@@ -386,15 +460,16 @@ export function PodsControlDeck({
           <input
             type="range"
             min={0}
-            max={track.durationSec}
-            value={Math.min(track.durationSec, Math.floor(playback.positionSec))}
+            max={safeDuration}
+            disabled={!hasTrack || track.durationSec <= 0}
+            value={hasTrack ? Math.min(safeDuration, Math.floor(playback.positionSec)) : 0}
             onChange={(e) => onSeekTo(Number(e.target.value))}
             aria-label="Playback position"
-            className="h-1.5 w-full cursor-pointer accent-blue-600"
+            className="h-1.5 w-full cursor-pointer accent-blue-600 disabled:opacity-40"
           />
           <div className="flex items-center justify-between font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
-            <span>{formatPlaybackTime(playback.positionSec)}</span>
-            <span>{formatPlaybackTime(track.durationSec)}</span>
+            <span>{formatPlaybackTime(hasTrack ? playback.positionSec : 0)}</span>
+            <span>{formatPlaybackTime(hasTrack ? track.durationSec : 0)}</span>
           </div>
         </div>
 
@@ -491,31 +566,56 @@ export function PodsControlDeck({
         </div>
 
         {/* Volume bar */}
-        <div className="mt-5 flex items-center gap-3 border-t border-slate-900/10 pt-3.5 dark:border-white/10">
+        <div className="mt-5 flex items-center gap-2.5 border-t border-slate-900/10 pt-3.5 dark:border-white/10">
           <button
             type="button"
             onClick={onToggleMute}
             aria-label={playback.muted ? 'Unmute playback' : 'Mute playback'}
             className="rounded-lg p-1.5 text-slate-600 hover:bg-white/60 dark:text-slate-300 dark:hover:bg-white/10"
           >
-            {playback.muted || playback.volume === 0 ? (
+            {playback.muted || (!isNativeHost && playback.volume === 0) ? (
               <VolumeX className="h-4 w-4" aria-hidden="true" />
             ) : (
               <Volume2 className="h-4 w-4" aria-hidden="true" />
             )}
           </button>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            aria-label="Output volume"
-            value={playback.muted ? 0 : playback.volume}
-            onChange={(e) => onChangeVolume(Number(e.target.value))}
-            className="h-1.5 flex-1 cursor-pointer accent-blue-600"
-          />
-          <span className="w-9 text-right font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300">
-            {playback.muted ? 'Mute' : `${playback.volume}%`}
-          </span>
+          {isNativeHost && onNativeVolumeStep ? (
+            <div className="flex flex-1 items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => onNativeVolumeStep('down')}
+                aria-label="Decrease system volume"
+                className="glass-inset inline-flex flex-1 items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-medium text-slate-700 hover:bg-white/80 dark:text-slate-200 dark:hover:bg-white/15"
+              >
+                <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                Vol
+              </button>
+              <button
+                type="button"
+                onClick={() => onNativeVolumeStep('up')}
+                aria-label="Increase system volume"
+                className="glass-inset inline-flex flex-1 items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-medium text-slate-700 hover:bg-white/80 dark:text-slate-200 dark:hover:bg-white/15"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Vol
+              </button>
+            </div>
+          ) : (
+            <>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                aria-label="Output volume"
+                value={playback.muted ? 0 : playback.volume}
+                onChange={(e) => onChangeVolume(Number(e.target.value))}
+                className="h-1.5 flex-1 cursor-pointer accent-blue-600"
+              />
+              <span className="w-9 text-right font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300">
+                {playback.muted ? 'Mute' : `${playback.volume}%`}
+              </span>
+            </>
+          )}
         </div>
       </div>
     </section>

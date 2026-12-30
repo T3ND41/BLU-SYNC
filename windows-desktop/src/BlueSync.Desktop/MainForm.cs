@@ -14,6 +14,7 @@ public sealed class MainForm : Form
     private readonly StartupManager _startup;
     private readonly WindowsPortMonitorService _portMonitor;
     private readonly WindowsBluetoothService _bluetooth;
+    private readonly WindowsMediaService _media = new();
     private readonly NotifyIcon _trayIcon;
     private readonly WebView2 _webView;
     private readonly System.Windows.Forms.Timer _monitorTimer;
@@ -172,6 +173,25 @@ public sealed class MainForm : Form
                 case "GET_SNAPSHOT":
                     await PushNativeSnapshotAsync();
                     break;
+                case "MEDIA_COMMAND":
+                    if (doc.RootElement.TryGetProperty("command", out var cmdEl))
+                    {
+                        var cmd = cmdEl.GetString() ?? string.Empty;
+                        double? val = doc.RootElement.TryGetProperty("value", out var valEl) && valEl.ValueKind == JsonValueKind.Number
+                            ? valEl.GetDouble()
+                            : null;
+                        await _media.ExecuteCommandAsync(cmd, val);
+                        await Task.Delay(120);
+                        await PushNativeSnapshotAsync();
+                    }
+                    break;
+                case "SET_BLUETOOTH_RADIO":
+                    if (doc.RootElement.TryGetProperty("enabled", out var enEl))
+                    {
+                        await _bluetooth.SetRadioStateAsync(enEl.GetBoolean());
+                        await PushNativeSnapshotAsync();
+                    }
+                    break;
                 case "SAVE_SETTINGS":
                     if (doc.RootElement.TryGetProperty("settings", out var sEl))
                     {
@@ -238,6 +258,7 @@ public sealed class MainForm : Form
         var battery = _portMonitor.ReadLaptopBattery();
         var radioState = await _bluetooth.GetRadioStateAsync();
         var btDevices = await _bluetooth.ScanPairedDevicesAsync(CancellationToken.None);
+        var media = await _media.GetCurrentSnapshotAsync();
 
         var payload = JsonSerializer.Serialize(new
         {
@@ -246,6 +267,7 @@ public sealed class MainForm : Form
             laptopBattery = battery,
             ports,
             bluetoothDevices = btDevices,
+            media,
             settings = _settings,
             timestamp = DateTimeOffset.UtcNow.ToString("O")
         }, new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });

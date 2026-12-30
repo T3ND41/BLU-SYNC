@@ -61,16 +61,16 @@ export function ReleaseCentreView() {
   };
 
   const buildChecklist = [
-    { item: 'BlueSync-Setup.exe (Self-contained .NET 8 win-x64 + NSIS 3.13, 52.1 MB)', status: 'Built & ready to download', ready: true },
+    { item: 'BlueSync-Setup.exe (Self-contained .NET 8 win-x64 + NSIS 3.13, 52.4 MB)', status: 'Built & ready to download', ready: true },
     { item: 'SHA-256 checksum file (SHA256SUMS.txt)', status: 'Generated from real binary', ready: true },
     { item: 'BlueSync.Core xUnit automated tests', status: '5 / 5 passed on Linux (.NET 8.0.428)', ready: true },
     { item: 'Native WMI & hot-plug port monitor (WindowsPortMonitorService.cs)', status: 'Compiled into BlueSync.exe', ready: true },
     { item: 'System tray, Close-to-Tray & SQLite (14 tables)', status: 'Compiled into BlueSync.exe', ready: true },
-    { item: 'WiX v4 MSI definition (BlueSync-Setup.msi) & GitHub Actions workflow', status: 'Included — build on Windows runner', ready: true },
+    { item: 'WiX v5 MSI definition (BlueSync-Setup.msi) & GitHub Actions workflow', status: 'Included — build on Windows runner', ready: true },
     { item: 'Unsigned binary / physical Windows install & launch test', status: 'Not executed inside Linux sandbox', ready: false },
   ];
 
-  const realSha256 = '53017e5f1ba85c6f6100d1cc7b0fee884ba10ded389620b76501170162c95c29';
+  const realSha256 = 'a854c4506775e68fccc26e882f3d8ecf7c5e6cae258e4e44689c85de3bba1457';
 
   return (
     <div className="space-y-6">
@@ -85,7 +85,7 @@ export function ReleaseCentreView() {
               className="inline-flex items-center gap-2 rounded-lg accent-bg px-4 py-2 text-xs font-medium text-white accent-ring whitespace-nowrap shrink-0"
             >
               <Download className="h-4 w-4" aria-hidden="true" />
-              Download BlueSync-Setup.exe (52.1 MB)
+              Download BlueSync-Setup.exe (52.4 MB)
             </a>
             <button
               type="button"
@@ -128,8 +128,12 @@ export function ReleaseCentreView() {
             </a>
           </div>
         </div>
-        <div className="glass-inset rounded-xl px-3.5 py-2.5 font-mono text-[11px] text-slate-700 dark:text-slate-200 break-all">
-          SHA-256: {realSha256}
+        <div className="glass-inset rounded-xl px-3.5 py-2.5 font-mono text-[11px] text-slate-700 dark:text-slate-200 break-all space-y-1">
+          <div>SHA-256: {realSha256}</div>
+          <div className="font-sans text-slate-600 dark:text-slate-400">
+            Direct URL (if preview frame blocks downloads):{' '}
+            <span className="font-mono select-all">/downloads/BlueSync-Setup.exe</span>
+          </div>
         </div>
       </section>
 

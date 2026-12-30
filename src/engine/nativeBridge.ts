@@ -18,6 +18,19 @@ export interface NativeBluetoothSnapshot {
   connectionType: string;
 }
 
+export interface NativeMediaSnapshot {
+  hasSession: boolean;
+  title: string;
+  artist: string;
+  album: string;
+  sourceApp: string;
+  isPlaying: boolean;
+  positionSec: number;
+  durationSec: number;
+  shuffle: boolean;
+  repeat: 'off' | 'all' | 'one';
+}
+
 export interface NativeSnapshotPayload {
   type: 'NATIVE_SNAPSHOT';
   radioState: string;
@@ -28,6 +41,7 @@ export interface NativeSnapshotPayload {
   };
   ports: NativePortEntry[];
   bluetoothDevices: NativeBluetoothSnapshot[];
+  media?: NativeMediaSnapshot;
   timestamp: string;
 }
 

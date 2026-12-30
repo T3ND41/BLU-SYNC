@@ -2,7 +2,7 @@ BlueSync v1.0.0 — Windows Desktop Release Folder
 ================================================
 
 Files included in this download:
-- BlueSync-Setup.exe (Self-contained Windows x64 NSIS installer, 52.1 MB)
+- BlueSync-Setup.exe (Self-contained Windows x64 NSIS installer, 52.4 MB)
 - SHA256SUMS.txt (SHA-256 checksum generated from the compiled binary)
 
 System Requirements:
@@ -32,4 +32,4 @@ on Windows hardware has not been executed inside this Linux build container.
 Verify SHA-256 on Windows (PowerShell):
   Get-FileHash .\BlueSync-Setup.exe -Algorithm SHA256
 Expected SHA-256:
-  53017e5f1ba85c6f6100d1cc7b0fee884ba10ded389620b76501170162c95c29
+  a854c4506775e68fccc26e882f3d8ecf7c5e6cae258e4e44689c85de3bba1457

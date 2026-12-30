@@ -38,6 +38,11 @@ interface DashboardViewProps {
   settings: AppSettings;
   activePodId: string;
   playback: PlaybackState;
+  hostBattery?: { percentage: number; charging: boolean } | null;
+  isNativeHost?: boolean;
+  hasRealAudio?: boolean;
+  onLoadAudioFiles?: (files: FileList) => void;
+  onNativeVolumeStep?: (delta: 'up' | 'down') => void;
   onSelectPodDevice: (id: string) => void;
   onTogglePlay: () => void;
   onSkipPrev: () => void;
@@ -65,6 +70,11 @@ export function DashboardView({
   settings,
   activePodId,
   playback,
+  hostBattery,
+  isNativeHost,
+  hasRealAudio,
+  onLoadAudioFiles,
+  onNativeVolumeStep,
   onSelectPodDevice,
   onTogglePlay,
   onSkipPrev,
@@ -103,7 +113,11 @@ export function DashboardView({
     <div className="space-y-6">
       <SectionHeader
         title="Dashboard"
-        subtitle="Translucent workspace for Pods left & right monitoring, media transport controls, and connected wireless hardware."
+        subtitle={
+          isNativeHost
+            ? 'Live Windows hardware view powered by WMI port scanning, Bluetooth LE GATT, and local SQLite storage.'
+            : 'Real-hardware view showing only actual readings exposed by this browser — no simulated device numbers.'
+        }
         actions={
           <>
             <button
@@ -126,28 +140,31 @@ export function DashboardView({
         }
       />
 
-      {/* Hero Pods Left & Right + Full Media Controls */}
-      {earbudDevices.length > 0 && (
-        <PodsControlDeck
-          earbudDevices={earbudDevices}
-          activePodId={activePodId}
-          onSelectPodDevice={onSelectPodDevice}
-          playback={playback}
-          onTogglePlay={onTogglePlay}
-          onSkipPrev={onSkipPrev}
-          onSkipNext={onSkipNext}
-          onSeekBackward={onSeekBackward}
-          onSeekForward={onSeekForward}
-          onSeekTo={onSeekTo}
-          onToggleShuffle={onToggleShuffle}
-          onCycleRepeat={onCycleRepeat}
-          onChangeVolume={onChangeVolume}
-          onToggleMute={onToggleMute}
-          onUpdateCapability={onUpdateDeviceCapability}
-          criticalThreshold={settings.startup.criticalBatteryThreshold}
-          staleAfterMinutes={settings.startup.staleAfterMinutes}
-        />
-      )}
+      {/* Hero Pods Left & Right + Full Media Controls (always accessible) */}
+      <PodsControlDeck
+        earbudDevices={earbudDevices}
+        activePodId={activePodId}
+        onSelectPodDevice={onSelectPodDevice}
+        playback={playback}
+        onTogglePlay={onTogglePlay}
+        onSkipPrev={onSkipPrev}
+        onSkipNext={onSkipNext}
+        onSeekBackward={onSeekBackward}
+        onSeekForward={onSeekForward}
+        onSeekTo={onSeekTo}
+        onToggleShuffle={onToggleShuffle}
+        onCycleRepeat={onCycleRepeat}
+        onChangeVolume={onChangeVolume}
+        onToggleMute={onToggleMute}
+        onUpdateCapability={onUpdateDeviceCapability}
+        criticalThreshold={settings.startup.criticalBatteryThreshold}
+        staleAfterMinutes={settings.startup.staleAfterMinutes}
+        isNativeHost={isNativeHost}
+        hasRealAudio={hasRealAudio}
+        onLoadAudioFiles={onLoadAudioFiles}
+        onNativeVolumeStep={onNativeVolumeStep}
+        onConnectBluetooth={() => onNavigate('discover')}
+      />
 
       {/* Primary KPI strip */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -196,28 +213,43 @@ export function DashboardView({
         <div className="glass-panel rounded-2xl p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-              Bluetooth radio
+              {hostBattery ? 'Laptop battery (live)' : 'Bluetooth radio'}
             </span>
-            <button
-              type="button"
-              onClick={onToggleBluetooth}
-              aria-label={bluetoothEnabled ? 'Disable Bluetooth radio' : 'Enable Bluetooth radio'}
-              className="text-xs font-medium accent-text hover:underline whitespace-nowrap shrink-0"
-            >
-              {bluetoothEnabled ? 'Turn off' : 'Turn on'}
-            </button>
-          </div>
-          <div className="mt-2 flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-slate-100">
-            {bluetoothEnabled ? (
-              <Bluetooth className="h-5 w-5 accent-text" aria-hidden="true" />
-            ) : (
-              <BluetoothOff className="h-5 w-5 text-slate-400" aria-hidden="true" />
+            {!hostBattery && (
+              <button
+                type="button"
+                onClick={onToggleBluetooth}
+                aria-label={bluetoothEnabled ? 'Disable Bluetooth radio' : 'Enable Bluetooth radio'}
+                className="text-xs font-medium accent-text hover:underline whitespace-nowrap shrink-0"
+              >
+                {bluetoothEnabled ? 'Turn off' : 'Turn on'}
+              </button>
             )}
-            <span>{bluetoothEnabled ? 'On' : 'Off'}</span>
           </div>
-          <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            {monitoringPaused ? 'Monitoring paused' : `${summary.chargingComponents.length} charging`}
-          </div>
+          {hostBattery ? (
+            <>
+              <div className="mt-2 font-mono text-2xl font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                {hostBattery.percentage}%
+              </div>
+              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {hostBattery.charging ? 'Plugged in / Charging' : 'On battery power'}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mt-2 flex items-center gap-2 text-lg font-semibold text-slate-900 dark:text-slate-100">
+                {bluetoothEnabled ? (
+                  <Bluetooth className="h-5 w-5 accent-text" aria-hidden="true" />
+                ) : (
+                  <BluetoothOff className="h-5 w-5 text-slate-400" aria-hidden="true" />
+                )}
+                <span>{bluetoothEnabled ? 'On' : 'Off'}</span>
+              </div>
+              <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {monitoringPaused ? 'Monitoring paused' : `${summary.chargingComponents.length} charging`}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -238,50 +270,87 @@ export function DashboardView({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {activeDevices.map((device) => (
-              <button
-                key={device.id}
-                type="button"
-                onClick={() => onSelectDevice(device.id)}
-                className="glass-panel glass-panel-hover flex flex-col rounded-2xl p-4 text-left transition-colors accent-ring"
-              >
-                <div className="flex w-full items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <div className="glass-inset flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-800 dark:text-slate-100">
-                      <CategoryIcon category={device.category} className="h-4 w-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                          {device.customLabel || device.name}
-                        </span>
-                        {device.isFavourite && (
-                          <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" aria-label="Favourite" />
-                        )}
+          {activeDevices.length === 0 ? (
+            <div className="glass-panel rounded-2xl p-6 space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  No real devices connected yet
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  BlueSync no longer displays fabricated sample readings by default. Web browsers block automatic background scanning of Bluetooth and USB ports — click below to authorize a real device directly, or install the compiled Windows desktop app for automatic WMI &amp; Bluetooth detection.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('discover')}
+                  className="rounded-xl accent-bg px-3.5 py-2 text-xs font-medium text-white whitespace-nowrap shrink-0"
+                >
+                  Connect real Bluetooth device
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('ports')}
+                  className="glass-inset rounded-xl px-3.5 py-2 text-xs font-medium text-slate-800 dark:text-slate-100 whitespace-nowrap shrink-0"
+                >
+                  Probe USB / HID / Serial ports
+                </button>
+                <a
+                  href="/downloads/BlueSync-Setup.exe"
+                  download="BlueSync-Setup.exe"
+                  className="glass-inset inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium accent-text whitespace-nowrap shrink-0"
+                >
+                  <Package className="h-3.5 w-3.5" aria-hidden="true" />
+                  Download BlueSync-Setup.exe (52.4 MB)
+                </a>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              {activeDevices.map((device) => (
+                <button
+                  key={device.id}
+                  type="button"
+                  onClick={() => onSelectDevice(device.id)}
+                  className="glass-panel glass-panel-hover flex flex-col rounded-2xl p-4 text-left transition-colors accent-ring"
+                >
+                  <div className="flex w-full items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div className="glass-inset flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-800 dark:text-slate-100">
+                        <CategoryIcon category={device.category} className="h-4 w-4" />
                       </div>
-                      <div className="truncate text-xs text-slate-600 dark:text-slate-400">
-                        {device.manufacturer} · {device.connectionType}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                            {device.customLabel || device.name}
+                          </span>
+                          {device.isFavourite && (
+                            <Star className="h-3.5 w-3.5 shrink-0 fill-amber-400 text-amber-400" aria-label="Favourite" />
+                          )}
+                        </div>
+                        <div className="truncate text-xs text-slate-600 dark:text-slate-400">
+                          {device.manufacturer} · {device.connectionType}
+                        </div>
                       </div>
                     </div>
+                    <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
                   </div>
-                  <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
-                </div>
 
-                <div className="mt-3 w-full divide-y divide-slate-900/10 dark:divide-white/10">
-                  {device.components.map((comp) => (
-                    <ComponentBatteryRow
-                      key={comp.componentId}
-                      component={comp}
-                      parentConnected={device.connectionState === 'Connected'}
-                      criticalThreshold={settings.startup.criticalBatteryThreshold}
-                      staleAfterMinutes={settings.startup.staleAfterMinutes}
-                    />
-                  ))}
-                </div>
-              </button>
-            ))}
-          </div>
+                  <div className="mt-3 w-full divide-y divide-slate-900/10 dark:divide-white/10">
+                    {device.components.map((comp) => (
+                      <ComponentBatteryRow
+                        key={comp.componentId}
+                        component={comp}
+                        parentConnected={device.connectionState === 'Connected'}
+                        criticalThreshold={settings.startup.criticalBatteryThreshold}
+                        staleAfterMinutes={settings.startup.staleAfterMinutes}
+                      />
+                    ))}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </section>
 
         {/* Right rail */}

@@ -55,6 +55,7 @@ import {
 import { evaluateAutomations } from './engine/automationEngine';
 import {
   advancePlaybackTick,
+  createEmptyPlaybackState,
   createInitialPlaybackState,
   cycleRepeatMode,
   seekByOffset,
@@ -67,6 +68,11 @@ import {
   subscribeNativeMessages,
   type NativeSnapshotPayload,
 } from './engine/nativeBridge';
+import {
+  mapNativeSnapshotToDevices,
+  mapNativeSnapshotToPorts,
+  scanRealBrowserHardware,
+} from './engine/realHardware';
 import { DashboardView } from './views/DashboardView';
 import { DeviceProfileDrawer, DevicesView } from './views/DevicesView';
 import { DiscoverView } from './views/DiscoverView';
@@ -95,7 +101,7 @@ import {
   TrayDesktopOverlay,
 } from './components/TraySimulation';
 
-const STORAGE_KEY = 'bluesync_workspace_v1';
+const STORAGE_KEY = 'bluesync_workspace_v2';
 
 interface PersistedState {
   devices: DeviceRecord[];
@@ -111,41 +117,43 @@ interface PersistedState {
 }
 
 function loadState(): PersistedState {
+  const emptyDefaults: PersistedState = {
+    devices: [],
+    groups: INITIAL_GROUPS,
+    settings: { ...INITIAL_SETTINGS, showSimulatedNotice: false },
+    profiles: INITIAL_COMPATIBILITY_PROFILES,
+    automations: [],
+    automationHistory: [],
+    notifications: [],
+    audioEndpoints: [],
+    history: [],
+    events: [],
+  };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) throw new Error('empty');
+    if (!raw) return emptyDefaults;
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
     return {
-      devices: parsed.devices ?? INITIAL_DEVICES,
+      devices: parsed.devices ?? [],
       groups: parsed.groups ?? INITIAL_GROUPS,
       settings: parsed.settings
         ? {
             ...INITIAL_SETTINGS,
             ...parsed.settings,
+            showSimulatedNotice: false,
             startup: { ...INITIAL_SETTINGS.startup, ...parsed.settings.startup },
           }
-        : INITIAL_SETTINGS,
+        : emptyDefaults.settings,
       profiles: parsed.profiles ?? INITIAL_COMPATIBILITY_PROFILES,
-      automations: parsed.automations ?? INITIAL_AUTOMATIONS,
+      automations: parsed.automations ?? [],
       automationHistory: parsed.automationHistory ?? [],
-      notifications: parsed.notifications ?? INITIAL_NOTIFICATIONS,
-      audioEndpoints: parsed.audioEndpoints ?? INITIAL_AUDIO_ENDPOINTS,
-      history: parsed.history ?? INITIAL_BATTERY_HISTORY,
-      events: parsed.events ?? INITIAL_CONNECTION_EVENTS,
+      notifications: parsed.notifications ?? [],
+      audioEndpoints: parsed.audioEndpoints ?? [],
+      history: parsed.history ?? [],
+      events: parsed.events ?? [],
     };
   } catch {
-    return {
-      devices: INITIAL_DEVICES,
-      groups: INITIAL_GROUPS,
-      settings: INITIAL_SETTINGS,
-      profiles: INITIAL_COMPATIBILITY_PROFILES,
-      automations: INITIAL_AUTOMATIONS,
-      automationHistory: [],
-      notifications: INITIAL_NOTIFICATIONS,
-      audioEndpoints: INITIAL_AUDIO_ENDPOINTS,
-      history: INITIAL_BATTERY_HISTORY,
-      events: INITIAL_CONNECTION_EVENTS,
-    };
+    return emptyDefaults;
   }
 }
 
@@ -186,23 +194,127 @@ export default function App() {
   const [audioEndpoints, setAudioEndpoints] = useState<AudioEndpoint[]>(initial.audioEndpoints);
   const [history, setHistory] = useState<BatteryReadingPoint[]>(initial.history);
   const [events, setEvents] = useState<ConnectionEvent[]>(initial.events);
-  const [discovered, setDiscovered] = useState<DiscoveredCandidate[]>(INITIAL_DISCOVERED);
+  const [discovered, setDiscovered] = useState<DiscoveredCandidate[]>([]);
+  const [ports, setPorts] = useState<import('./engine/types').LaptopPort[]>([]);
+  const [hostBattery, setHostBattery] = useState<{ percentage: number; charging: boolean } | null>(null);
+  const [usingDemoData, setUsingDemoData] = useState(false);
 
   const [bluetoothEnabled, setBluetoothEnabled] = useState(true);
   const [isScanning, setIsScanning] = useState(false);
   const [monitoringPaused, setMonitoringPaused] = useState(false);
   const [windowState, setWindowState] = useState<'open' | 'tray' | 'exited'>('open');
   const [quickPopupOpen, setQuickPopupOpen] = useState(false);
-  const [activePodId, setActivePodId] = useState('dev-earbuds-3comp');
-  const [playback, setPlayback] = useState<PlaybackState>(() => createInitialPlaybackState());
+  const [activePodId, setActivePodId] = useState('');
+  const [playback, setPlayback] = useState<PlaybackState>(() => createEmptyPlaybackState());
   const [nativeSnapshot, setNativeSnapshot] = useState<NativeSnapshotPayload | null>(null);
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const blobUrlsRef = React.useRef<string[]>([]);
+
+  const currentTrack = playback.tracks[playback.currentIndex] ?? playback.tracks[0] ?? null;
+  const hasRealAudio = playback.tracks.some((t) => Boolean(t.objectUrl));
+
+  const runRealHardwareScan = async () => {
+    const scan = await scanRealBrowserHardware();
+    setHostBattery(scan.hostBattery);
+    setPorts((prev) => {
+      // Keep native Windows WMI ports if running inside BlueSync.exe
+      if (nativeSnapshot) return prev;
+      return scan.ports;
+    });
+    if (scan.audioEndpoints.length > 0) {
+      setAudioEndpoints(scan.audioEndpoints);
+    }
+    if (scan.devices.length > 0) {
+      setDevices((prev) => {
+        const realIds = new Set(scan.devices.map((d) => d.id));
+        const kept = prev.filter((d) => !realIds.has(d.id));
+        return [...scan.devices, ...kept];
+      });
+    }
+  };
 
   // Subscribe to native Windows Desktop (WebView2) messages when running inside BlueSync.exe
   useEffect(() => {
-    if (!isWindowsDesktopHost()) return;
+    if (!isWindowsDesktopHost()) {
+      void runRealHardwareScan();
+      let cleanupBattery: (() => void) | undefined;
+      const nav = navigator as unknown as {
+        getBattery?: () => Promise<{
+          level: number;
+          charging: boolean;
+          addEventListener: (ev: string, fn: () => void) => void;
+          removeEventListener: (ev: string, fn: () => void) => void;
+        }>;
+      };
+      if (typeof nav.getBattery === 'function') {
+        void nav.getBattery().then((bat) => {
+          const sync = () => {
+            setHostBattery({
+              percentage: Math.max(0, Math.min(100, Math.round(bat.level * 100))),
+              charging: Boolean(bat.charging),
+            });
+          };
+          sync();
+          bat.addEventListener('levelchange', sync);
+          bat.addEventListener('chargingchange', sync);
+          cleanupBattery = () => {
+            bat.removeEventListener('levelchange', sync);
+            bat.removeEventListener('chargingchange', sync);
+          };
+        }).catch(() => {});
+      }
+      return () => {
+        cleanupBattery?.();
+      };
+    }
     const unsubscribe = subscribeNativeMessages((payload) => {
       if (payload.type === 'NATIVE_SNAPSHOT') {
-        setNativeSnapshot(payload as unknown as NativeSnapshotPayload);
+        const snap = payload as unknown as NativeSnapshotPayload;
+        setNativeSnapshot(snap);
+        setBluetoothEnabled(snap.radioState === 'On');
+        if (snap.laptopBattery.percentage !== null) {
+          setHostBattery({
+            percentage: snap.laptopBattery.percentage,
+            charging: snap.laptopBattery.isCharging,
+          });
+        }
+        setPorts(mapNativeSnapshotToPorts(snap));
+        const realBt = mapNativeSnapshotToDevices(snap);
+        setDevices(realBt);
+        setUsingDemoData(false);
+        if (snap.media) {
+          if (snap.media.hasSession) {
+            setPlayback((prev) => ({
+              ...prev,
+              tracks: [
+                {
+                  id: `win-media-${snap.media!.sourceApp || 'active'}`,
+                  title: snap.media!.title || 'Active Media',
+                  artist: snap.media!.artist || '',
+                  album: snap.media!.album || '',
+                  durationSec: Math.max(0, Math.round(snap.media!.durationSec)),
+                  sampleRate: 'Windows Media Session',
+                  sourceLabel: snap.media!.sourceApp
+                    ? snap.media!.sourceApp.replace(/\.exe$/i, '').split('!').pop() || 'Windows'
+                    : 'Windows',
+                },
+              ],
+              currentIndex: 0,
+              isPlaying: snap.media!.isPlaying,
+              positionSec: Math.max(0, Math.round(snap.media!.positionSec)),
+              shuffle: snap.media!.shuffle,
+              repeat: snap.media!.repeat,
+            }));
+          } else {
+            setPlayback((prev) => ({
+              ...prev,
+              tracks: [],
+              currentIndex: 0,
+              isPlaying: false,
+              positionSec: 0,
+            }));
+          }
+        }
       } else if (payload.type === 'NAVIGATE' && typeof payload.section === 'string') {
         const target = payload.section as NavSection;
         if (NAV_ITEMS.some((i) => i.id === target)) {
@@ -223,14 +335,86 @@ export default function App() {
     });
   }, [settings.startup]);
 
-  // Tick playback progress while playing
+  // Revoke local audio object URLs on unmount
   useEffect(() => {
-    if (!playback.isPlaying) return;
+    return () => {
+      blobUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
+      blobUrlsRef.current = [];
+    };
+  }, []);
+
+  // Drive real HTML5 <audio> when local audio files are loaded
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el || isWindowsDesktopHost()) return;
+    const url = currentTrack?.objectUrl;
+    if (!url) {
+      if (el.src) {
+        el.pause();
+        el.removeAttribute('src');
+        el.load();
+      }
+      return;
+    }
+    if (el.dataset.trackUrl !== url) {
+      el.src = url;
+      el.dataset.trackUrl = url;
+      el.currentTime = playback.positionSec;
+    }
+    el.volume = Math.max(0, Math.min(1, playback.muted ? 0 : playback.volume / 100));
+    el.muted = playback.muted;
+    if (playback.isPlaying) {
+      void el.play().catch(() => {
+        setPlayback((prev) => ({ ...prev, isPlaying: false }));
+      });
+    } else {
+      el.pause();
+    }
+  }, [currentTrack?.objectUrl, playback.isPlaying, playback.volume, playback.muted]);
+
+  // Sync MediaSession API so Bluetooth earbud taps & phone lock screens control playback
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || isWindowsDesktopHost()) {
+      return;
+    }
+    const ms = navigator.mediaSession;
+    if (currentTrack && typeof MediaMetadata !== 'undefined') {
+      ms.metadata = new MediaMetadata({
+        title: currentTrack.title,
+        artist: currentTrack.artist,
+        album: currentTrack.album,
+      });
+    }
+    const safeSet = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try {
+        ms.setActionHandler(action, handler);
+      } catch {
+        // Unsupported action on this browser
+      }
+    };
+    safeSet('play', () => setPlayback((p) => (p.tracks.length ? { ...p, isPlaying: true } : p)));
+    safeSet('pause', () => setPlayback((p) => ({ ...p, isPlaying: false })));
+    safeSet('previoustrack', () => setPlayback((p) => skipTrack(p, 'prev')));
+    safeSet('nexttrack', () => setPlayback((p) => skipTrack(p, 'next')));
+    safeSet('seekbackward', (d) => setPlayback((p) => seekByOffset(p, -(d.seekOffset ?? 10))));
+    safeSet('seekforward', (d) => setPlayback((p) => seekByOffset(p, d.seekOffset ?? 10)));
+    safeSet('seekto', (d) => {
+      if (typeof d.seekTime === 'number') {
+        const el = audioRef.current;
+        if (el && currentTrack?.objectUrl) el.currentTime = d.seekTime;
+        setPlayback((p) => ({ ...p, positionSec: Math.round(d.seekTime!) }));
+      }
+    });
+  }, [currentTrack?.id, currentTrack?.title]);
+
+  // Tick playback progress while playing (demo deck or native session estimate)
+  useEffect(() => {
+    if (!playback.isPlaying || currentTrack?.objectUrl) return;
     const timer = window.setInterval(() => {
       setPlayback((prev) => advancePlaybackTick(prev, 1));
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [playback.isPlaying]);
+  }, [playback.isPlaying, currentTrack?.objectUrl]);
 
   // Persist locally (mirrors local SQLite privacy-first behavior)
   useEffect(() => {
@@ -364,6 +548,8 @@ export default function App() {
     }
     if (isWindowsDesktopHost()) {
       postNativeMessage({ type: 'GET_SNAPSHOT' });
+    } else {
+      void runRealHardwareScan();
     }
   };
 
@@ -379,24 +565,127 @@ export default function App() {
   };
 
   const handleToggleBluetooth = () => {
+    if (isWindowsDesktopHost()) {
+      const next = !bluetoothEnabled;
+      postNativeMessage({ type: 'SET_BLUETOOTH_RADIO', enabled: next });
+      setBluetoothEnabled(next);
+      appendEvent(
+        'sys-bt-radio',
+        'Bluetooth Radio',
+        next ? 'Connected' : 'Disconnected',
+        next ? 'Requested Windows Bluetooth radio ON' : 'Requested Windows Bluetooth radio OFF'
+      );
+      return;
+    }
     setBluetoothEnabled((prev) => {
       const next = !prev;
       appendEvent(
         'sys-bt-radio',
         'Bluetooth Radio',
         next ? 'Connected' : 'Disconnected',
-        next ? 'Bluetooth radio turned on (simulated)' : 'Bluetooth radio turned off (simulated)'
+        next ? 'Bluetooth toggle updated (browser cannot switch OS Bluetooth radio)' : 'Bluetooth toggle updated (browser cannot switch OS Bluetooth radio)'
       );
       return next;
     });
   };
 
+  const handleLoadAudioFiles = (files: FileList) => {
+    const added = Array.from(files).map((file, idx) => {
+      const url = URL.createObjectURL(file);
+      blobUrlsRef.current.push(url);
+      const cleanName = file.name.replace(/\.[^.]+$/, '');
+      return {
+        id: `local-${Date.now()}-${idx}`,
+        title: cleanName,
+        artist: 'Local audio file',
+        album: file.type || 'Audio',
+        durationSec: 0,
+        sampleRate: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
+        objectUrl: url,
+        sourceLabel: 'Local file',
+      };
+    });
+    if (added.length === 0) return;
+    setPlayback((prev) => {
+      const existingReal = prev.tracks.filter((t) => Boolean(t.objectUrl));
+      const nextTracks = [...existingReal, ...added];
+      return {
+        ...prev,
+        tracks: nextTracks,
+        currentIndex: existingReal.length,
+        isPlaying: true,
+        positionSec: 0,
+      };
+    });
+  };
+
+  const sendNativeMedia = (command: string, value?: number) => {
+    postNativeMessage(value !== undefined ? { type: 'MEDIA_COMMAND', command, value } : { type: 'MEDIA_COMMAND', command });
+  };
+
   const playbackTransport = {
-    onTogglePlay: () => setPlayback((p) => ({ ...p, isPlaying: !p.isPlaying })),
-    onSkipPrev: () => setPlayback((p) => skipTrack(p, 'prev')),
-    onSkipNext: () => setPlayback((p) => skipTrack(p, 'next')),
-    onSeekBackward: () => setPlayback((p) => seekByOffset(p, -10)),
-    onSeekForward: () => setPlayback((p) => seekByOffset(p, 10)),
+    onTogglePlay: () => {
+      if (isWindowsDesktopHost()) {
+        sendNativeMedia('PLAY_PAUSE');
+        setPlayback((p) => ({ ...p, isPlaying: !p.isPlaying }));
+        return;
+      }
+      setPlayback((p) => (p.tracks.length > 0 ? { ...p, isPlaying: !p.isPlaying } : p));
+    },
+    onSkipPrev: () => {
+      if (isWindowsDesktopHost()) {
+        sendNativeMedia('PREV');
+        return;
+      }
+      setPlayback((p) => {
+        const next = skipTrack(p, 'prev');
+        if (audioRef.current && next.tracks[next.currentIndex]?.objectUrl) {
+          audioRef.current.currentTime = next.positionSec;
+        }
+        return next;
+      });
+    },
+    onSkipNext: () => {
+      if (isWindowsDesktopHost()) {
+        sendNativeMedia('NEXT');
+        return;
+      }
+      setPlayback((p) => {
+        const next = skipTrack(p, 'next');
+        if (audioRef.current && next.tracks[next.currentIndex]?.objectUrl) {
+          audioRef.current.currentTime = next.positionSec;
+        }
+        return next;
+      });
+    },
+    onSeekBackward: () => {
+      if (isWindowsDesktopHost()) {
+        sendNativeMedia('SEEK_BY', -10);
+        setPlayback((p) => seekByOffset(p, -10));
+        return;
+      }
+      setPlayback((p) => {
+        const next = seekByOffset(p, -10);
+        if (audioRef.current && next.tracks[next.currentIndex]?.objectUrl) {
+          audioRef.current.currentTime = next.positionSec;
+        }
+        return next;
+      });
+    },
+    onSeekForward: () => {
+      if (isWindowsDesktopHost()) {
+        sendNativeMedia('SEEK_BY', 10);
+        setPlayback((p) => seekByOffset(p, 10));
+        return;
+      }
+      setPlayback((p) => {
+        const next = seekByOffset(p, 10);
+        if (audioRef.current && next.tracks[next.currentIndex]?.objectUrl) {
+          audioRef.current.currentTime = next.positionSec;
+        }
+        return next;
+      });
+    },
   };
 
   const renderQuickPopup = (restoreWindow: boolean) =>
@@ -544,8 +833,26 @@ export default function App() {
         soundAlert: false,
       },
     };
-    setDevices((prev) => [dev, ...prev]);
-    appendEvent(newId, name, 'Paired', 'Connected via live browser Web Bluetooth API');
+    setDevices((prev) => {
+      const existing = prev.find((d) => d.bluetoothId === id && d.integrationProvider === 'Browser Web Bluetooth API');
+      if (existing) {
+        return prev.map((d) =>
+          d.id === existing.id
+            ? {
+                ...dev,
+                id: existing.id,
+                components: dev.components.map((c) => ({
+                  ...c,
+                  componentId: existing.components[0]?.componentId ?? c.componentId,
+                  parentDeviceId: existing.id,
+                })),
+              }
+            : d
+        );
+      }
+      return [dev, ...prev];
+    });
+    appendEvent(newId, name, 'Paired', `Connected via live browser Web Bluetooth API${batteryPct !== null ? ` (${batteryPct}%)` : ''}`);
   };
 
   const handleCloseWindow = () => {
@@ -747,21 +1054,71 @@ export default function App() {
           </div>
         </header>
 
-        {/* Honest preview disclosure bar */}
-        {settings.showSimulatedNotice && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-100/80 px-4 py-1.5 text-xs text-slate-600 sm:px-6 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400">
-            <span>
-              Interactive preview displaying <strong className="font-medium text-slate-800 dark:text-slate-200">simulated hardware telemetry</strong> alongside real Web Bluetooth/Gamepad probes where supported.
-            </span>
-            <button
-              type="button"
-              onClick={() => setSection('release')}
+        {/* Honest live hardware / installer bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-100/80 px-4 py-1.5 text-xs text-slate-600 sm:px-6 dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-400">
+          <span>
+            {nativeSnapshot ? (
+              <>
+                <strong className="font-medium text-emerald-700 dark:text-emerald-400">Live Windows Host</strong> — displaying real WMI ports &amp; Bluetooth hardware from this PC.
+              </>
+            ) : usingDemoData ? (
+              <>
+                Showing <strong className="font-medium text-amber-700 dark:text-amber-400">sample demo data</strong> (you enabled preview samples).
+              </>
+            ) : (
+              <>
+                <strong className="font-medium text-slate-800 dark:text-slate-200">Real-hardware mode</strong> — fake readings removed. Browsers cannot scan Bluetooth/USB automatically; connect real devices in Discover/Ports or install BlueSync for Windows.
+              </>
+            )}
+          </span>
+          <div className="flex items-center gap-3">
+            {!nativeSnapshot && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (usingDemoData) {
+                    setUsingDemoData(false);
+                    setDevices([]);
+                    setPorts([]);
+                    setDiscovered([]);
+                    setHistory([]);
+                    setEvents([]);
+                    setNotifications([]);
+                    setAudioEndpoints([]);
+                    setPlayback((prev) =>
+                      prev.tracks.some((t) => Boolean(t.objectUrl)) ? prev : createEmptyPlaybackState()
+                    );
+                    void runRealHardwareScan();
+                  } else {
+                    setUsingDemoData(true);
+                    setDevices(INITIAL_DEVICES);
+                    setPorts(INITIAL_PORTS);
+                    setDiscovered(INITIAL_DISCOVERED);
+                    setHistory(INITIAL_BATTERY_HISTORY);
+                    setEvents(INITIAL_CONNECTION_EVENTS);
+                    setNotifications(INITIAL_NOTIFICATIONS);
+                    setAudioEndpoints(INITIAL_AUDIO_ENDPOINTS);
+                    setAutomations(INITIAL_AUTOMATIONS);
+                    setActivePodId('dev-earbuds-3comp');
+                    setPlayback((prev) =>
+                      prev.tracks.some((t) => Boolean(t.objectUrl)) ? prev : createInitialPlaybackState()
+                    );
+                  }
+                }}
+                className="font-medium text-slate-700 hover:underline dark:text-slate-300 whitespace-nowrap shrink-0"
+              >
+                {usingDemoData ? 'Clear sample data' : 'Load sample demo'}
+              </button>
+            )}
+            <a
+              href="/downloads/BlueSync-Setup.exe"
+              download="BlueSync-Setup.exe"
               className="font-medium accent-text hover:underline whitespace-nowrap shrink-0"
             >
-              Get Windows Source &amp; Installer Kit
-            </button>
+              Download BlueSync-Setup.exe (52.4 MB)
+            </a>
           </div>
-        )}
+        </div>
 
         {/* Active View */}
         <main className="mx-auto w-full max-w-[1320px] flex-1 p-4 sm:p-6">
@@ -775,13 +1132,34 @@ export default function App() {
               settings={settings}
               activePodId={activePodId}
               playback={playback}
+              hostBattery={hostBattery}
+              isNativeHost={Boolean(nativeSnapshot)}
+              hasRealAudio={hasRealAudio}
+              onLoadAudioFiles={handleLoadAudioFiles}
+              onNativeVolumeStep={(delta) => sendNativeMedia(delta === 'up' ? 'VOLUME_UP' : 'VOLUME_DOWN')}
               onSelectPodDevice={setActivePodId}
               {...playbackTransport}
-              onSeekTo={(pos) => setPlayback((p) => ({ ...p, positionSec: pos }))}
-              onToggleShuffle={() => setPlayback((p) => ({ ...p, shuffle: !p.shuffle }))}
-              onCycleRepeat={() => setPlayback((p) => ({ ...p, repeat: cycleRepeatMode(p.repeat) }))}
+              onSeekTo={(pos) => {
+                if (isWindowsDesktopHost()) {
+                  sendNativeMedia('SEEK_TO', pos);
+                } else if (audioRef.current && currentTrack?.objectUrl) {
+                  audioRef.current.currentTime = pos;
+                }
+                setPlayback((p) => ({ ...p, positionSec: pos }));
+              }}
+              onToggleShuffle={() => {
+                if (isWindowsDesktopHost()) sendNativeMedia('SHUFFLE');
+                setPlayback((p) => ({ ...p, shuffle: !p.shuffle }));
+              }}
+              onCycleRepeat={() => {
+                if (isWindowsDesktopHost()) sendNativeMedia('REPEAT');
+                setPlayback((p) => ({ ...p, repeat: cycleRepeatMode(p.repeat) }));
+              }}
               onChangeVolume={(vol) => setPlayback((p) => ({ ...p, volume: vol, muted: vol === 0 }))}
-              onToggleMute={() => setPlayback((p) => ({ ...p, muted: !p.muted }))}
+              onToggleMute={() => {
+                if (isWindowsDesktopHost()) sendNativeMedia('MUTE');
+                setPlayback((p) => ({ ...p, muted: !p.muted }));
+              }}
               onUpdateDeviceCapability={handleUpdateDeviceCapability}
               onToggleBluetooth={handleToggleBluetooth}
               onRefreshReadings={handleRefreshReadings}
@@ -815,9 +1193,24 @@ export default function App() {
             <DiscoverView
               discovered={discovered}
               isScanning={isScanning}
-              onStartScan={() => setIsScanning(true)}
+              onStartScan={() => {
+                setIsScanning(true);
+                if (isWindowsDesktopHost()) {
+                  postNativeMessage({ type: 'GET_SNAPSHOT' });
+                } else {
+                  void runRealHardwareScan();
+                }
+              }}
               onStopScan={() => setIsScanning(false)}
-              onRefresh={() => setDiscovered([...INITIAL_DISCOVERED])}
+              onRefresh={() => {
+                if (usingDemoData) {
+                  setDiscovered([...INITIAL_DISCOVERED]);
+                } else if (isWindowsDesktopHost()) {
+                  postNativeMessage({ type: 'GET_SNAPSHOT' });
+                } else {
+                  void runRealHardwareScan();
+                }
+              }}
               onPairCandidate={handlePairCandidate}
               onAddRealWebDevice={handleAddRealWebDevice}
             />
@@ -847,13 +1240,14 @@ export default function App() {
 
           {section === 'ports' && (
             <PortsView
-              ports={INITIAL_PORTS}
+              ports={ports}
               devices={devices}
               bluetoothEnabled={bluetoothEnabled}
               settings={settings}
               nativeSnapshot={nativeSnapshot}
               onSelectDevice={setSelectedDeviceId}
               onRefresh={handleRefreshReadings}
+              onAddRealWebDevice={handleAddRealWebDevice}
             />
           )}
 
@@ -984,16 +1378,20 @@ export default function App() {
               }}
               onResetAllData={() => {
                 localStorage.removeItem(STORAGE_KEY);
-                setDevices(INITIAL_DEVICES);
+                setUsingDemoData(false);
+                setDevices([]);
+                setPorts([]);
                 setGroups(INITIAL_GROUPS);
-                setSettings(INITIAL_SETTINGS);
+                setSettings({ ...INITIAL_SETTINGS, showSimulatedNotice: false });
                 setProfiles(INITIAL_COMPATIBILITY_PROFILES);
-                setAutomations(INITIAL_AUTOMATIONS);
+                setAutomations([]);
                 setAutomationHistory([]);
-                setNotifications(INITIAL_NOTIFICATIONS);
-                setAudioEndpoints(INITIAL_AUDIO_ENDPOINTS);
-                setHistory(INITIAL_BATTERY_HISTORY);
-                setEvents(INITIAL_CONNECTION_EVENTS);
+                setNotifications([]);
+                setAudioEndpoints([]);
+                setHistory([]);
+                setEvents([]);
+                setDiscovered([]);
+                void runRealHardwareScan();
               }}
               onTestMinimizeToTray={() => setWindowState('tray')}
             />
@@ -1093,6 +1491,41 @@ export default function App() {
 
       {/* Quick Battery Popup */}
       {renderQuickPopup(false)}
+
+      {/* Hidden real audio player for local browser playback */}
+      <audio
+        ref={audioRef}
+        onLoadedMetadata={(e) => {
+          const dur = e.currentTarget.duration;
+          if (Number.isFinite(dur) && dur > 0) {
+            setPlayback((prev) => ({
+              ...prev,
+              tracks: prev.tracks.map((t, i) =>
+                i === prev.currentIndex ? { ...t, durationSec: Math.round(dur) } : t
+              ),
+            }));
+          }
+        }}
+        onTimeUpdate={(e) => {
+          const pos = Math.floor(e.currentTarget.currentTime);
+          setPlayback((prev) => (prev.positionSec === pos ? prev : { ...prev, positionSec: pos }));
+        }}
+        onEnded={() => {
+          setPlayback((prev) => {
+            if (prev.repeat === 'one') {
+              if (audioRef.current) {
+                audioRef.current.currentTime = 0;
+                void audioRef.current.play().catch(() => {});
+              }
+              return { ...prev, positionSec: 0, isPlaying: true };
+            }
+            if (prev.repeat === 'all' || prev.shuffle || prev.currentIndex < prev.tracks.length - 1) {
+              return { ...skipTrack({ ...prev, positionSec: 0 }, 'next'), isPlaying: true };
+            }
+            return { ...prev, isPlaying: false };
+          });
+        }}
+      />
     </div>
   );
 }

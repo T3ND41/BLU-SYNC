@@ -1,6 +1,3 @@
-/app/applet/windows-desktop/src/BlueSync.Desktop/bin/Release/net8.0-windows10.0.19041.0/win-x64/wwwroot/assets/aistudio/Paste_December_30__2026_-_1_16PM_58368ca3
-/app/applet/windows-desktop/src/BlueSync.Desktop/bin/Release/net8.0-windows10.0.19041.0/win-x64/wwwroot/assets/index-B6OvebLP.js
-/app/applet/windows-desktop/src/BlueSync.Desktop/bin/Release/net8.0-windows10.0.19041.0/win-x64/wwwroot/assets/index-D6dbXdXF.css
 /app/applet/windows-desktop/src/BlueSync.Desktop/bin/Release/net8.0-windows10.0.19041.0/win-x64/wwwroot/index.html
 /app/applet/windows-desktop/src/BlueSync.Desktop/bin/Release/net8.0-windows10.0.19041.0/win-x64/assets/bluesync.ico
 /app/applet/windows-desktop/src/BlueSync.Desktop/bin/Release/net8.0-windows10.0.19041.0/win-x64/runtimes/win-x64/native/WebView2Loader.dll
@@ -496,3 +493,6 @@
 /app/applet/windows-desktop/src/BlueSync.Desktop/obj/Release/net8.0-windows10.0.19041.0/win-x64/BlueSync.pdb
 /app/applet/windows-desktop/src/BlueSync.Desktop/obj/Release/net8.0-windows10.0.19041.0/win-x64/BlueSync.Desktop.genruntimeconfig.cache
 /app/applet/windows-desktop/src/BlueSync.Desktop/obj/Release/net8.0-windows10.0.19041.0/win-x64/ref/BlueSync.dll
+/app/applet/windows-desktop/src/BlueSync.Desktop/bin/Release/net8.0-windows10.0.19041.0/win-x64/wwwroot/favicon.ico
+/app/applet/windows-desktop/src/BlueSync.Desktop/bin/Release/net8.0-windows10.0.19041.0/win-x64/wwwroot/assets/index-COY6tzUB.js
+/app/applet/windows-desktop/src/BlueSync.Desktop/bin/Release/net8.0-windows10.0.19041.0/win-x64/wwwroot/assets/index-DB4b3zOZ.css

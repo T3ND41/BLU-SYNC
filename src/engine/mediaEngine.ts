@@ -5,6 +5,8 @@ export interface MediaTrack {
   album: string;
   durationSec: number;
   sampleRate: string;
+  objectUrl?: string;
+  sourceLabel?: string;
 }
 
 export type RepeatMode = 'off' | 'all' | 'one';
@@ -62,6 +64,19 @@ export function createInitialPlaybackState(): PlaybackState {
     isPlaying: false,
     positionSec: 42,
     volume: 68,
+    muted: false,
+    shuffle: false,
+    repeat: 'off',
+  };
+}
+
+export function createEmptyPlaybackState(): PlaybackState {
+  return {
+    tracks: [],
+    currentIndex: 0,
+    isPlaying: false,
+    positionSec: 0,
+    volume: 75,
     muted: false,
     shuffle: false,
     repeat: 'off',

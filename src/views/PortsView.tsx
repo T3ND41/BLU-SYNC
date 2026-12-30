@@ -48,7 +48,19 @@ interface NavigatorProbes {
     requestPort: () => Promise<{ getInfo: () => { usbVendorId?: number; usbProductId?: number } }>;
   };
   bluetooth?: {
-    requestDevice: (opts: { acceptAllDevices: boolean; optionalServices?: string[] }) => Promise<{ name?: string; id: string }>;
+    requestDevice: (opts: { acceptAllDevices: boolean; optionalServices?: string[] }) => Promise<{
+      name?: string;
+      id: string;
+      gatt?: {
+        connect: () => Promise<{
+          getPrimaryService: (svc: string) => Promise<{
+            getCharacteristic: (chr: string) => Promise<{
+              readValue: () => Promise<DataView>;
+            }>;
+          }>;
+        }>;
+      };
+    }>;
   };
   getBattery?: () => Promise<{ level: number; charging: boolean }>;
   connection?: {
@@ -91,6 +103,7 @@ export function PortsView({
   nativeSnapshot,
   onSelectDevice,
   onRefresh,
+  onAddRealWebDevice,
 }: {
   ports: LaptopPort[];
   devices: DeviceRecord[];
@@ -99,6 +112,7 @@ export function PortsView({
   nativeSnapshot?: NativeSnapshotPayload | null;
   onSelectDevice: (id: string) => void;
   onRefresh: () => void;
+  onAddRealWebDevice?: (name: string, id: string, batteryPct: number | null) => void;
 }) {
   const [filter, setFilter] = useState<'all' | 'occupied' | 'available'>('all');
   const [probeItems, setProbeItems] = useState<LiveProbeItem[]>([]);
@@ -288,7 +302,7 @@ export function PortsView({
 
   const handleProbeBluetooth = async () => {
     if (!nav.bluetooth) {
-      setProbeNotice('Web Bluetooth is not supported in this browser. Install the Windows BlueSync desktop build for full Bluetooth LE & Classic scanning.');
+      setProbeNotice('Web Bluetooth is not supported in this browser (e.g. iOS Safari or Firefox). Use Chrome/Edge on Android/Windows or install BlueSync-Setup.exe for native Windows Bluetooth battery readings.');
       return;
     }
     try {
@@ -296,14 +310,35 @@ export function PortsView({
         acceptAllDevices: true,
         optionalServices: ['battery_service'],
       });
+      let pct: number | null = null;
+      try {
+        if (d.gatt) {
+          const server = await d.gatt.connect();
+          const service = await server.getPrimaryService('battery_service');
+          const char = await service.getCharacteristic('battery_level');
+          const val = await char.readValue();
+          const byte = val.getUint8(0);
+          pct = byte >= 0 && byte <= 100 ? byte : null;
+        }
+      } catch {
+        // Device does not expose standard GATT Battery Service (0x180F) to browsers.
+      }
       addLiveItem({
         id: `bt-${d.id}`,
         source: 'Web Bluetooth',
         label: d.name || 'Bluetooth LE Device',
-        detail: `Browser ID: ${d.id}`,
+        detail:
+          pct !== null
+            ? `${pct}% (GATT 0x180F) · ID: ${d.id}`
+            : `Battery blocked or Classic HFP only (browsers cannot read HFP AT+BIEV) · ID: ${d.id}`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
-      setProbeNotice(`Detected live Bluetooth device: ${d.name || d.id}`);
+      onAddRealWebDevice?.(d.name || 'Bluetooth LE Accessory', d.id, pct);
+      setProbeNotice(
+        pct !== null
+          ? `Connected to ${d.name || d.id} — live battery: ${pct}%.`
+          : `Connected to ${d.name || d.id}, but it does not expose standard BLE Battery Service (0x180F) to the browser. Classic headsets report battery via OS Hands-Free Profile instead.`
+      );
     } catch (err) {
       setProbeNotice((err as Error).name === 'NotFoundError' ? 'Bluetooth selection cancelled.' : `Web Bluetooth probe failed: ${(err as Error).message}`);
     }
@@ -438,9 +473,11 @@ export function PortsView({
         <div className="glass-panel flex items-start gap-3 rounded-2xl p-4 text-xs text-slate-700 dark:text-slate-300">
           <Info className="mt-0.5 h-4 w-4 shrink-0 accent-text" aria-hidden="true" />
           <p>
-            Web browsers restrict direct access to laptop hardware buses. The port layout below shows{' '}
-            <strong className="font-semibold text-slate-900 dark:text-slate-100">simulated laptop port telemetry</strong>{' '}
-            synced with your BlueSync devices. Use the live browser probe buttons below to inspect real hardware permitted by your browser, or install the compiled Windows desktop app from <strong>Windows Kit</strong> for live native WMI/PnP port detection.
+            Showing <strong className="font-semibold text-slate-900 dark:text-slate-100">only real hardware readings</strong> permitted by this browser (no simulated port entries). Use the live probe buttons below to authorize USB, HID, Serial, or Bluetooth hardware — or install{' '}
+            <a href="/downloads/BlueSync-Setup.exe" download="BlueSync-Setup.exe" className="font-semibold accent-text hover:underline">
+              BlueSync-Setup.exe
+            </a>{' '}
+            on Windows for automatic native WMI port monitoring.
           </p>
         </div>
       )}
@@ -475,6 +512,11 @@ export function PortsView({
           </div>
         </div>
 
+        {filteredPorts.length === 0 ? (
+          <div className="glass-panel rounded-2xl p-5 text-xs text-slate-600 dark:text-slate-400">
+            No live ports reported by this browser yet. Click <strong>Probe USB</strong>, <strong>Probe HID</strong>, <strong>Probe Serial</strong>, or <strong>Probe Bluetooth</strong> below (Chrome/Edge), or install <strong>BlueSync-Setup.exe</strong> on Windows to scan all physical USB/Audio/Display/COM/Bluetooth buses automatically.
+          </div>
+        ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {filteredPorts.map((port) => {
             const linked = port.linkedDeviceId
@@ -542,6 +584,7 @@ export function PortsView({
             );
           })}
         </div>
+        )}
       </section>
 
       {/* Active Bluetooth connections list */}

@@ -73,14 +73,14 @@ export function QuickBatteryPopup({
         <div className="flex items-center justify-between gap-2 text-xs">
           <div className="min-w-0">
             <div className="truncate font-semibold text-slate-900 dark:text-slate-100">
-              {track.title}
+              {track ? track.title : 'No active media'}
             </div>
             <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-              {track.artist}
+              {track ? track.artist || track.sourceLabel || 'Local audio' : 'Load audio or play media'}
             </div>
           </div>
           <span className="font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
-            {formatPlaybackTime(playback.positionSec)}
+            {formatPlaybackTime(track ? playback.positionSec : 0)}
           </span>
         </div>
 
